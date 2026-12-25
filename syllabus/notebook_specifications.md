@@ -241,7 +241,7 @@ Status legend: ✅ developed and validated · ⏳ specified, not yet developed
 * **Verification.** $S^\dagger S=1$; fitted widths vs. TD-04 decay rates (recomputed in-notebook).
 * **Challenge.** L3 superlattices and miniband formation.
 
-### SC-03 Central-Potential Scattering ⏳
+### SC-03 Central-Potential Scattering ✅
 * **Objectives.** Partial waves; phase shifts from Numerov integration matched to $j_\ell,n_\ell$; cross sections; optical theorem; hard-sphere and square-well benchmarks; Levinson's theorem.
 * **Verification.** Hard-sphere $\tan\delta_\ell=j_\ell(ka)/n_\ell(ka)$; low-energy $\sigma\to4\pi a^2$; optical theorem.
 * **Challenge.** L3 Ramsauer–Townsend effect.
