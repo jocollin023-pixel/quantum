@@ -87,7 +87,7 @@ Status legend: ✅ developed and validated · ⏳ specified, not yet developed
 * **Challenge.** L2 number of bound states vs. $V_0\sigma^2$; L3 compare with WKB counting.
 * **References.** Thijssen ch. 3; Griffiths & Schroeter §2.5–2.6.
 
-### QM-07 Linear Potential *(optional)* ⏳
+### QM-07 Linear Potential *(optional)* ✅
 * **Problem.** "Quantum bouncer": $V=Fx$ for $x>0$ with a hard wall at $x=0$.
 * **Objectives.** Airy-function solution; $E_n=-a_n\,(\hbar^2F^2/2m)^{1/3}$ with Airy zeros $a_n$; numerical Airy functions from `scipy.special`.
 * **Methods.** Analytical (Airy), Numerov, FD; WKB comparison for large $n$.
