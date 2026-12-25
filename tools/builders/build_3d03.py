@@ -400,7 +400,7 @@ axs[0].set_xlabel("number of Gaussians N"); axs[0].set_ylabel(r"$E_N-E_\mathrm{e
 axs[0].set_title("Optimized even-tempered basis: upper bounds converge")
 rr = np.linspace(0, 3, 600)
 axs[1].plot(rr, 2 * np.exp(-rr), "k", lw=2, label="exact $R_{1s}=2e^{-r}$")
-for N, c in [(1, "C0"), (4, "C1"), (12, "C2")]:
+for N, c in [(4, "C1"), (8, "C0"), (12, "C2")]:
     _, a0, beta, _ = GT[0][N]
     al = a0 * beta**np.arange(N)
     S, T, V = gauss_mats(al, 0)
