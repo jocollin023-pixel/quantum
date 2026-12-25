@@ -255,7 +255,7 @@ Status legend: ✅ developed and validated · ⏳ specified, not yet developed
 * **Verification.** Clean limit band $E=-2t\cos k$; IPR scaling $\sim1/N$ (extended) vs. $N$-independent (localized); weak-disorder localization length compared with the perturbative result.
 * **Challenge.** L3 correlated disorder or the Aubry–André model.
 
-### ADV-02 Su–Schrieffer–Heeger Model ⏳
+### ADV-02 Su–Schrieffer–Heeger Model ✅
 * **Objectives.** Bloch Hamiltonian $d(k)$; chiral symmetry; winding number; zero-energy edge states in open chains; phase transition at $v=w$.
 * **Verification.** Winding number 0/1; edge-state count; gap closing.
 * **Challenge.** L3 disorder robustness of edge states.
