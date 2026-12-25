@@ -273,7 +273,7 @@ Status legend: ✅ developed and validated · ⏳ specified, not yet developed
 * **Verification.** ED vs. free-fermion ground energy to $10^{-10}$ (periodic BC, correct parity sector).
 * **Challenge.** L3 data collapse with critical exponents.
 
-### ADV-06 Heisenberg Spin Chain ⏳
+### ADV-06 Heisenberg Spin Chain ✅
 * **Objectives.** $S^z_\text{tot}$ symmetry blocks; sparse Lanczos (`eigsh`); spin–spin correlations; energy per site vs. $N$ extrapolated towards the Bethe-ansatz value $\tfrac14-\ln2$.
 * **Verification.** Block vs. full ED agreement; singlet ground state for even $N$.
 * **Challenge.** L3 Haldane gap (spin-1 chain) comparison.
