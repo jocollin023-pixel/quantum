@@ -1,4 +1,4 @@
-﻿"""Builder for TD-06: Driven Two-Level Quantum System."""
+"""Builder for TD-06: Driven Two-Level Quantum System."""
 from nbtools import NotebookBuilder, header, self_test_cell, STANDARD_IMPORTS
 
 B = NotebookBuilder("TD-06", "Driven Two-Level System: Rabi Oscillations and the Rotating-Wave Approximation", module=2, week=6)
