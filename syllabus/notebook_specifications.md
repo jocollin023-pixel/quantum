@@ -150,7 +150,7 @@ Status legend: ✅ developed and validated · ⏳ specified, not yet developed
 * **Challenge.** L3 quantum carpets; Loschmidt echo.
 * **References.** Griffiths & Schroeter problems on the sudden expansion.
 
-### TD-06 Driven Two-Level Quantum System ⏳
+### TD-06 Driven Two-Level Quantum System ✅
 * **Problem.** Two-level atom driven by $H(t)=\tfrac{\hbar\omega_0}{2}\sigma_z+\hbar\Omega\cos(\omega t)\sigma_x$.
 * **Objectives.** Rotating-wave approximation and the Rabi formula $P=\frac{\Omega^2}{\Omega^2+\Delta^2}\sin^2(\tfrac12\sqrt{\Omega^2+\Delta^2}\,t)$; numerical ODE integration of the full Hamiltonian; validity of RWA.
 * **Methods.** (1) Analytical RWA; (2) piecewise matrix exponential; (3) `solve_ivp` (RK45/DOP853) with tolerance study.
