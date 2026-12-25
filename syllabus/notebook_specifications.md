@@ -109,7 +109,7 @@ Status legend: ✅ developed and validated · ⏳ specified, not yet developed
 
 ## Module 2 — Time-Dependent Quantum Mechanics
 
-### TD-01 Free Gaussian Wave Packet ⏳
+### TD-01 Free Gaussian Wave Packet ✅
 * **Problem.** Free evolution of a Gaussian wave packet.
 * **Objectives.** Analytical evolution and spreading $\sigma(t)=\sigma_0\sqrt{1+(\hbar t/2m\sigma_0^2)^2}$; discrete Fourier transform conventions; FFT propagation as exact free evolution in a periodic box.
 * **Methods.** (1) Analytical solution; (2) FFT momentum-space propagation; (3) comparison with explicit Euler (to show instability).
