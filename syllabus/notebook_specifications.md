@@ -43,7 +43,7 @@ Status legend: ✅ developed and validated · ⏳ specified, not yet developed
 * **Challenge.** L1 reproduce $O(h^2)$/$O(h^4)$; L2 how many states are accurate to 1 % for given $N$ (derive the $nh/L$ criterion); L3 the FD Hamiltonian as a tight-binding chain — relate the discrete dispersion to bands (preview of QM-08/ADV-01).
 * **References.** Griffiths & Schroeter §2.2; Thijssen ch. 3; LeVeque ch. 2.
 
-### QM-02 Finite Square Well ⏳
+### QM-02 Finite Square Well ✅
 * **Problem.** Well of depth $V_0$ and width $2a$: finite number of bound states plus a continuum.
 * **Objectives.** Derive the even/odd transcendental equations $z\tan z=\sqrt{z_0^2-z^2}$, $-z\cot z=\sqrt{z_0^2-z^2}$ with $z_0=a\sqrt{2mV_0}/\hbar$; count bound states; implement FD, Numerov and shooting; handle an infinite domain by truncation.
 * **Methods.** (1) Root finding (`brentq`) on transcendental equations — reference; (2) FD on a truncated domain (domain-size *and* grid convergence); (3) Numerov recursion (derivation, $O(h^6)$ local error); (4) shooting with node counting + bisection, matching at a classical turning point.
