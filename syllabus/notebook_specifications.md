@@ -212,7 +212,7 @@ Status legend: ✅ developed and validated · ⏳ specified, not yet developed
 
 ## Module 5 — Approximation Methods
 
-### AP-01 Variational Method ⏳
+### AP-01 Variational Method ✅
 * **Objectives.** Proof of the variational principle; parametric trial functions with SymPy expectation values; numerical quadrature; `scipy.optimize`; linear variation (Rayleigh–Ritz) and the Hylleraas–Undheim/MacDonald interleaving theorem; helium ground state with screened charge $Z_\text{eff}=27/16$.
 * **Verification.** Upper-bound property; helium estimate $-(27/16)^2$ Ha compared with the accepted ground-state energy (cited).
 * **Challenge.** L3 multi-parameter trial functions for helium.
