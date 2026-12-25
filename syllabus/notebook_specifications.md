@@ -268,7 +268,7 @@ Status legend: ✅ developed and validated · ⏳ specified, not yet developed
 * **Objectives.** Two-band lattice model (Qi–Wu–Zhang); Berry curvature; Chern number via the Fukui–Hatsugai–Suzuki method; phase diagram vs. mass parameter; chiral edge states in a ribbon.
 * **Verification.** Integer Chern numbers on coarse grids; transitions at gap closings.
 
-### ADV-05 Transverse-Field Ising Model ⏳
+### ADV-05 Transverse-Field Ising Model ✅
 * **Objectives.** Many-body Hilbert space; sparse Hamiltonian from Kronecker products; exact diagonalization up to ~14–16 spins; magnetization, gap, fidelity susceptibility; finite-size scaling near $h/J=1$; comparison with the exact free-fermion (Jordan–Wigner) spectrum computed in-notebook.
 * **Verification.** ED vs. free-fermion ground energy to $10^{-10}$ (periodic BC, correct parity sector).
 * **Challenge.** L3 data collapse with critical exponents.
