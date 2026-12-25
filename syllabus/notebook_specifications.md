@@ -260,7 +260,7 @@ Status legend: ✅ developed and validated · ⏳ specified, not yet developed
 * **Verification.** Winding number 0/1; edge-state count; gap closing.
 * **Challenge.** L3 disorder robustness of edge states.
 
-### ADV-03 Berry Phase ⏳
+### ADV-03 Berry Phase ✅
 * **Objectives.** Berry connection; gauge invariance; discrete (Wilson-loop) Berry phase; spin-1/2 in a rotating field (phase $=-\Omega/2$, half the solid angle); Zak phase of the SSH model.
 * **Verification.** Gauge-invariant discrete formula converges; solid-angle result.
 
