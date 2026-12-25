@@ -61,7 +61,7 @@ Status legend: ✅ developed and validated · ⏳ specified, not yet developed
 * **Challenge.** L2 optimal $\Omega$ for fixed $N$; L3 classical–quantum correspondence of probability densities.
 * **References.** Griffiths & Schroeter §2.3; Sakurai §2.3.
 
-### QM-04 Anharmonic Oscillator ⏳
+### QM-04 Anharmonic Oscillator ✅
 * **Problem.** $V=\tfrac12 x^2+\lambda x^4$ (and $\lambda x^3$, pure quartic).
 * **Objectives.** Matrix elements of $x^4$ via ladder operators (banded structure); perturbation series to second order derived by hand and compared with diagonalization; divergence/asymptotic nature of the series.
 * **Methods.** (1) HO-basis diagonalization with convergence in $N$; (2) Rayleigh–Schrödinger perturbation theory ($E_0=\tfrac12+\tfrac34\lambda-\tfrac{21}{8}\lambda^2+\dots$, derived); (3) FD cross-check; (4) higher-order coefficients obtained numerically by polynomial fitting at small $\lambda$.
