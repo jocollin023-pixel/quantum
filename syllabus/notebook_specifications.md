@@ -184,7 +184,7 @@ Status legend: ✅ developed and validated · ⏳ specified, not yet developed
 * **Verification.** Small-field agreement with PT; selection rules $\Delta\ell=\pm1$, $\Delta m=0$ visible in the matrix.
 * **Challenge.** L3 field ionization: why the basis-truncated problem hides it.
 
-### 3D-05 Zeeman Effect *(taught after SP-02)* ⏳
+### 3D-05 Zeeman Effect *(taught after SP-02)* ✅
 * **Objectives.** Orbital (normal) and spin (anomalous) Zeeman effect; fine structure in the $n=2$ manifold; Landé $g_J$; weak-field (coupled basis) vs. strong-field (Paschen–Back) regimes via exact diagonalization of $H_\text{FS}+H_Z$ in the 8-dimensional $n=2$ space.
 * **Verification.** Weak-field slopes $g_J m_J\mu_B$; strong-field slopes $(m_\ell+2m_s)\mu_B$; trace and degeneracy checks.
 * **Challenge.** L2 Breit–Rabi-type crossover; L3 hyperfine Zeeman effect of the hydrogen ground state.
