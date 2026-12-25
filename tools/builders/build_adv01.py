@@ -283,7 +283,7 @@ md(r"""
 The typical (log-averaged) decay of eigenstates matches the transfer-matrix exponent to within 8 %. Both measure the same localization length; the residual difference comes from the finite fitting window near the localization centre. Averaging $\ln|\psi|$ rather than $|\psi|$ matters: $|\psi|$ itself has a broad, log-normal distribution,
 and its mean is dominated by rare states.
 
-## 6. Comparison of methods
+## 6. Comparison of numerical methods
 
 | Method | Measures | Size reached | Cost | Notes |
 |---|---|---|---|---|

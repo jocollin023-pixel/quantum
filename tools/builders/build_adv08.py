@@ -394,7 +394,7 @@ print(f"many-body checks: {mb_ok}  (total {time.perf_counter() - t0:.1f} s)")
 ''')
 
 md(r"""
-## 6. Comparison of analytical and numerical results
+## 6. Comparison of numerical methods and analytical results
 """)
 
 code(r'''

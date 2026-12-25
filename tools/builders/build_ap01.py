@@ -315,7 +315,7 @@ The screened-charge estimate is 1.9 % above the accepted total energy, a respect
 **ionization energy**, the chemically relevant quantity, the error is 6 %. Variational errors in total energies are often large compared with energy *differences*. Reaching chemical accuracy needs
 correlated trial functions that depend explicitly on $r_{12}$ (Hylleraas; Level 3).
 
-## 6. Comparison of methods
+## 6. Comparison of numerical methods
 
 | Method | Quartic $E_0$ error | Strength | Weakness |
 |---|---|---|---|

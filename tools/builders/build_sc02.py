@@ -355,7 +355,7 @@ assert rtd_ok
 ''')
 
 md(r"""
-## 6. Comparison of methods
+## 6. Comparison of numerical methods
 
 | Measure of the resonance | Value (1st resonance) | Requires |
 |---|---|---|

@@ -340,7 +340,7 @@ md(r"""
 ED and the free-fermion formula agree to the accuracy of the finite-difference overlap. At $h=J$ we find numerically that the free-fermion sum equals $N(N-1)/32$ exactly. So $\chi_F/N\propto N$ diverges, the signature of a critical
 point with $\nu=1$ ($\chi_F\sim N^{2/\nu}$). Away from $h=J$, $\chi_F$ is extensive.
 
-## 6. Comparison of methods
+## 6. Comparison of numerical methods
 
 | Method | Reach | Accuracy | Gives |
 |---|---|---|---|

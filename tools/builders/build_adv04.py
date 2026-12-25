@@ -287,7 +287,7 @@ md(r"""
 For $|C|=1$ each edge carries exactly one mode crossing $E=0$. Its velocity is opposite on the two edges, and reverses when $C$ changes sign. The trivial phase ($u=3$) has no in-gap states. **The edge modes are chiral:** on a given
 edge, electrons near $E=0$ can only move one way, so they cannot backscatter. This is why the Hall conductance is quantized.
 
-## 6. Comparison of methods
+## 6. Comparison of numerical methods
 
 | Method | Output | Integer at finite $N$? | Cost |
 |---|---|---|---|

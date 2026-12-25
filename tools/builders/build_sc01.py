@@ -323,7 +323,7 @@ assert recip_dev < 1e-8 and unit_dev < 1e-8 and methods_dev < 1e-5 and j_dev < 1
 ''')
 
 md(r"""
-## 6. Comparison of methods
+## 6. Comparison of numerical methods
 
 | Method | Order (smooth $V$) | $R+T=1$ | Discontinuities | Cost per energy |
 |---|---|---|---|---|

@@ -326,7 +326,7 @@ coefficients grow factorially, so the radius of convergence is **zero**. The rea
 partial sums first approach the exact value. The best truncation is near the smallest term, at order $\approx1/(3\lambda)$, and its error is exponentially small, $\sim e^{-1/(3\lambda)}$. **An asymptotic series is useful
 when truncated wisely.**
 
-## 6. Comparison of methods
+## 6. Comparison of numerical methods
 
 | Approach | Error | Cost | Use |
 |---|---|---|---|

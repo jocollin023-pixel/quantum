@@ -304,7 +304,7 @@ assert three == {0.75: 4, 3.75: 4}
 ''')
 
 md(r"""
-## 6. Comparison of methods
+## 6. Comparison of numerical methods
 
 | Method | Result | Remarks |
 |---|---|---|

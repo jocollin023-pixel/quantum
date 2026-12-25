@@ -359,7 +359,7 @@ md(r"""
 The approach to $2\pi a^2$ is slow. The correction decreases as $(ka)^{-2/3}$, consistent with the asymptotic form $\sigma\approx2\pi a^2[1+c\,(ka)^{-2/3}]$ with $c\approx1$. It comes from edge (Fock) diffraction at the sphere's rim, a hallmark of short-wavelength scattering from smooth convex
 obstacles (Nussenzveig, 1992).
 
-## 6. Comparison of methods
+## 6. Comparison of numerical methods
 
 | Method | Gives | Accuracy here | Strengths / limits |
 |---|---|---|---|

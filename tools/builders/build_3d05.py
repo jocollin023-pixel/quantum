@@ -287,7 +287,7 @@ md(r"""
 The anomalous pattern has **10 components** (4 + 6), compared with 3 for the normal Zeeman effect. Their positions are irregular because $g_u\neq g_l$. The strengths follow from the CG coefficients alone. This is the
 Wigner–Eckart theorem: all components of a multiplet share one reduced matrix element.
 
-## 6. Comparison of regimes
+## 6. Comparison of numerical methods and regimes
 
 | Regime | Good quantum numbers | Slopes ($\mu_B$ units) | Method |
 |---|---|---|---|

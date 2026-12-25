@@ -444,7 +444,7 @@ else:
 ''')
 
 md(r"""
-## 6. Comparison of analytical and numerical results
+## 6. Comparison of numerical methods and analytical results
 """)
 
 code(r'''

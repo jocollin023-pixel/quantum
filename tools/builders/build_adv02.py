@@ -262,7 +262,7 @@ md(r"""
 Hopping disorder leaves the edge modes at zero energy (up to the exponentially small $(v/w)^N$ splitting), because chiral symmetry still pins them. An on-site potential shifts them by an amount comparable to the
 local potential. They remain in the gap and localized, but are no longer protected at $E=0$. **The protection is symmetry-based:** the winding number is defined only for chiral-symmetric Hamiltonians.
 
-## 6. Comparison of methods
+## 6. Comparison of numerical methods
 
 | Approach | Quantity | Result | Comment |
 |---|---|---|---|

@@ -252,7 +252,7 @@ md(r"""
 The twisting Hamiltonian $DS_z^2$ periodically converts dipole order into quadrupole order. At $Dt=\pi/2$ the spin points "nowhere" ($\langle\mathbf S\rangle=0$) but is still in a pure state. For many spins, the same
 Hamiltonian generates spin squeezing (Kitagawa and Ueda, 1993).
 
-## 6. Comparison: spin-1/2 versus spin-1
+## 6. Comparison of numerical methods: spin-1/2 versus spin-1
 
 | Property | Spin-1/2 | Spin-1 |
 |---|---|---|

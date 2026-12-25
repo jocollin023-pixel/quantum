@@ -298,7 +298,7 @@ md(r"""
 The $n=2$ levels split linearly by $\pm3F$, and both branches have the second-order coefficient $-84$ predicted by the parabolic-coordinate theory. The mixed states $\frac1{\sqrt2}(2s\mp2p_0)$ have
 permanent dipole moments $\pm3$ bohr, oriented along and against the field.
 
-## 6. Comparison of methods for $\alpha_{1s}$
+## 6. Comparison of numerical methods for $\alpha_{1s}$
 
 | Method | Result | Remarks |
 |---|---|---|

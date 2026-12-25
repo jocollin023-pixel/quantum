@@ -365,7 +365,7 @@ md(r"""
 exact/LL is not 1, however. It grows slowly with barrier height, toward the value $\sqrt{\pi/e}\approx1.075$ that Garg (2000) derived for the deep-barrier limit: the simple matching at the well bottom misses this prefactor. Exponentially
 small quantities are where WKB is indispensable, because a direct numerical calculation must resolve a difference of nearly equal eigenvalues.
 
-## 6. Comparison of methods
+## 6. Comparison of numerical methods
 
 | Quantity | WKB | Exact or numerical | WKB quality |
 |---|---|---|---|

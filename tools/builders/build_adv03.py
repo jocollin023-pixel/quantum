@@ -281,7 +281,7 @@ md(r"""
 The Zak phase is $\pi$ in the topological phase and $0$ in the trivial phase. It is quantized by chiral (and inversion) symmetry, and equals $\pi\nu$. The total Berry flux through the sphere is exactly $-2\pi$ on every grid,
 including $4\times4$. The plaquette phases are individually inaccurate but sum to an exact integer: **a topological invariant is robust to discretization**. ADV-04 exploits this on the Brillouin-zone torus.
 
-## 6. Comparison of methods
+## 6. Comparison of numerical methods
 
 | Method | Gauge invariant? | Error | Use |
 |---|---|---|---|
