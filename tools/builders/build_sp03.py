@@ -97,7 +97,7 @@ $|m=0\rangle$ has $\langle\mathbf S\rangle=0$ but $Q=\mathrm{diag}(\tfrac13,\tfr
 
 ### 4.4 One-axis twisting
 
-Under $H=DS_z^2$, a spin-coherent state along $x$, $|\theta=\frac\pi2,\phi=0\rangle=\big(\tfrac12,\tfrac1{\sqrt2},\tfrac12\big)$, evolves with phases $e^{-iDm^2t}$. One finds $\langle S_x\rangle(t)=\cos Dt$ and $\langle S_y\rangle=\langle S_z\rangle=0$: the length of
+Under $H=DS_z^2$, a spin-coherent state along $x$, $|\theta=\frac\pi2,\phi=0\rangle=\big(\tfrac12,\tfrac1{\sqrt2},\tfrac12\big)$, evolves with phases $e^{-iDm^2t}$. One finds $\langle S_x\rangle(t)=\cos Dt$ and $\langle S_y\rangle=\langle S_z\rangle=0$, while the Heisenberg equation $\frac{d}{dt}S_x=-D\{S_y,S_z\}$ transfers the signal into the quadrupole component $\langle\{S_y,S_z\}\rangle=2Q_{yz}=\sin Dt$: the length of
 $\langle\mathbf S\rangle$ oscillates between 1 and 0, while the state stays pure. At $Dt=\pi/2$ the dipole moment vanishes completely, and all information sits in the quadrupole tensor.
 """)
 
@@ -234,16 +234,18 @@ traj = []
 for t in ts:
     psi = expm(-1j * D1 * Sz @ Sz * t) @ coh
     s, Q = moments(psi)
-    traj.append((*s, np.linalg.norm(s), Q[1, 1] - Q[2, 2], abs(np.vdot(psi, psi))))
+    traj.append((*s, np.linalg.norm(s), 2 * Q[1, 2], abs(np.vdot(psi, psi))))      # 2 Q_yz = <{S_y, S_z}>
 traj = np.array(traj)
 twist_dev = np.abs(traj[:, 0] - np.cos(D1 * ts)).max()
+quad_dev = np.abs(traj[:, 4] - np.sin(D1 * ts)).max()          # Heisenberg: d<S_x>/dt = -D <{S_y,S_z}>
 purity_dev = np.abs(traj[:, 5] - 1).max()
 i_half = np.argmin(np.abs(ts - np.pi / 2))
+print(f"<{{S_y,S_z}}>(t) vs sin(Dt): max deviation {quad_dev:.1e}")
 print(f"<S_x>(t) vs cos(Dt): max deviation {twist_dev:.1e};  |<S>| at Dt = pi/2: {traj[i_half, 3]:.1e};  norm conserved to {purity_dev:.1e}")
 print(f"revival: |<S>| at Dt = pi: {traj[np.argmin(np.abs(ts - np.pi)), 3]:.12f} (points along -x), at Dt = 2pi: {traj[-1, 3]:.12f}")
 half_spin = 0.5 * np.array([[1, 0], [0, -1]])
 print("spin-1/2 check: (sigma_z/2)^2 =", np.round(half_spin @ half_spin, 3).tolist(), "-> D S_z^2 is a constant, no dynamics")
-assert twist_dev < 1e-12 and traj[i_half, 3] < 1e-2 and purity_dev < 1e-12
+assert twist_dev < 1e-12 and quad_dev < 1e-12 and traj[i_half, 3] < 1e-2 and purity_dev < 1e-12
 ''')
 
 md(r"""
@@ -281,12 +283,13 @@ axs[0].set_xlabel("B (mT)"); axs[0].set_ylabel("E / h (GHz)"); axs[0].set_title(
 Bz = np.linspace(B_c - 0.003, B_c + 0.003, 400)
 for th_deg, c in [(0.0, "C0"), (0.5, "C1"), (1.0, "C2"), (2.0, "C3")]:
     lv = np.array([np.linalg.eigvalsh(H_nv(B, np.radians(th_deg)))[:2] for B in Bz])
-    axs[1].plot((Bz - B_c) * 1e3, lv * 1e3, color=c, lw=1, label=f"{th_deg} deg")
+    axs[1].plot((Bz - B_c) * 1e3, lv[:, 0] * 1e3, color=c, lw=1, label=f"{th_deg} deg")
+    axs[1].plot((Bz - B_c) * 1e3, lv[:, 1] * 1e3, color=c, lw=1)
 axs[1].set_xlabel(r"$B-B_c$ (mT)"); axs[1].set_ylabel("E / h (MHz)"); axs[1].legend(fontsize=8)
 axs[1].set_title("Level anticrossing near 102 mT")
 axs[2].plot(ts, traj[:, 0], label=r"$\langle S_x\rangle$")
 axs[2].plot(ts, traj[:, 3], "k--", label=r"$|\langle\mathbf{S}\rangle|$")
-axs[2].plot(ts, traj[:, 4], label=r"$Q_{yy}-Q_{zz}$")
+axs[2].plot(ts, traj[:, 4], label=r"$2Q_{yz}=\langle\{S_y,S_z\}\rangle$")
 axs[2].set_xlabel("$Dt$"); axs[2].legend(fontsize=8); axs[2].set_title("One-axis twisting: dipole <-> quadrupole")
 plt.tight_layout()
 plt.show()
@@ -388,7 +391,7 @@ checks["NV axial levels 0, D +- gamma B"] = ax_dev < 1e-12
 checks["anticrossing gap linear in misalignment"] = lin[1] < 2e-3
 checks["transverse-field second-order shifts"] = pt_dev < 0.01
 checks["|m=0>: zero dipole, nonzero quadrupole"] = np.allclose(s0, 0) and np.allclose(np.diag(Q0), [1 / 3, 1 / 3, -2 / 3])
-checks["one-axis twisting <S_x> = cos(Dt)"] = twist_dev < 1e-12
+checks["one-axis twisting <S_x> = cos(Dt), <{Sy,Sz}> = sin(Dt)"] = twist_dev < 1e-12 and quad_dev < 1e-12
 ''')
 
 OUTPUT = B.save("notebooks/04_spin_angular_momentum/SP-03_spin_one_system.ipynb")
