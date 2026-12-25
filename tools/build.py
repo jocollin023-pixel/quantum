@@ -30,7 +30,8 @@ def build(bid):
             dt = time.perf_counter() - t0
             if dt > 2:
                 print(f"  cell {i:3d} {dt:6.1f}s  {c.source.splitlines()[0][:60]}")
-    nbformat.write(nb, out)
+    with open(out, "w", encoding="utf-8", newline="\n") as f:
+        nbformat.write(nb, f)
     print(f"executed {out.name} in {time.perf_counter() - t_total:.1f}s")
 
 

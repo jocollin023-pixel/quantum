@@ -32,7 +32,8 @@ class NotebookBuilder:
         }
         out = ROOT / relpath
         out.parent.mkdir(parents=True, exist_ok=True)
-        nbf.write(self.nb, out)
+        with open(out, "w", encoding="utf-8", newline="\n") as f:
+            nbf.write(self.nb, f)
         print("wrote", out.relative_to(ROOT))
         return out
 

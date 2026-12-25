@@ -79,7 +79,7 @@ Status legend: ✅ developed and validated · ⏳ specified, not yet developed
 * **Challenge.** L2 asymmetric double well (tilt) and localization; L3 tunneling time $\pi\hbar/\Delta E$ vs. barrier parameters.
 * **References.** Griffiths & Schroeter ch. 9 (WKB; double-well problems); see also the AP-03 references.
 
-### QM-06 Gaussian Potential *(optional)* ⏳
+### QM-06 Gaussian Potential *(optional)* ✅
 * **Problem.** $V=-V_0\,e^{-x^2/(2\sigma^2)}$: smooth well with no closed-form spectrum.
 * **Objectives.** Use cross-validation between independent methods as the verification strategy when no analytical solution exists; spectra as functions of $V_0$ and $\sigma$; bound-state thresholds.
 * **Methods.** FD, Numerov, shooting; comparison against the square-well and harmonic limits.
