@@ -1,0 +1,17 @@
+name: cqm
+channels:
+  - conda-forge
+dependencies:
+  - python>=3.10
+  - numpy>=1.26
+  - scipy>=1.11
+  - matplotlib>=3.8
+  - sympy>=1.12
+  - jupyterlab>=4.0
+  - ipykernel>=6.25
+  - ipywidgets>=8.1
+  - nbformat>=5.9
+  - nbconvert>=7.10
+  - pytest>=7.4
+  # Optional (Module 8 only):
+  # - qutip>=5.0

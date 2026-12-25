@@ -1,0 +1,91 @@
+# Computational Quantum Mechanics: From Fundamental Problems to Research Applications
+
+A 16-week, research-oriented computational quantum mechanics course for advanced undergraduate and beginning
+graduate students in theoretical physics, delivered as independent, executable Jupyter notebooks.
+
+> **Learn the physics, derive the mathematics, implement the methods, compare the results, and investigate new problems.**
+
+Each notebook is built around **one physical problem** and develops several analytical and numerical methods for it.
+Every method comes with its derivation, implementation, verification and a quantitative comparison with the others.
+All notebooks run on an ordinary laptop CPU.
+
+## Quick start
+
+```bash
+python -m venv .venv
+# Windows: .venv\Scripts\activate      macOS/Linux: source .venv/bin/activate
+pip install -r environment/requirements.txt
+jupyter lab
+```
+
+Then open `notebooks/01_foundations/QM-01_infinite_square_well.ipynb`. See [docs/installation.md](docs/installation.md) for conda and troubleshooting.
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| [syllabus/](syllabus/) | Course overview and architecture, weekly schedule, learning objectives, notebook specifications, references |
+| [notebooks/](notebooks/) | The course notebooks, one folder per module |
+| [src/cqm/](src/cqm/) | Small, transparent helper library (operators, validation). Notebooks do **not** depend on it |
+| [tests/](tests/) | Unit tests for `cqm`; executes every notebook from a fresh kernel |
+| [exercises/](exercises/) | Supplementary problems and (instructor) solutions |
+| [research_projects/](research_projects/) | Research-project guidelines and report templates |
+| [docs/](docs/) | Installation, student guide, instructor guide |
+| [environment/](environment/) | `requirements.txt` and `environment.yml` |
+
+## Notebook index and development status
+
+✅ developed and validated · ⏳ specified (see [syllabus/notebook_specifications.md](syllabus/notebook_specifications.md))
+
+| Week | ID | Notebook | Status |
+|---|---|---|---|
+| 1 | QM-00 | Numerical toolkit primer *(optional)* | ⏳ |
+| 1 | QM-01 | [Particle in an infinite square well](notebooks/01_foundations/QM-01_infinite_square_well.ipynb) | ✅ |
+| 1 | QM-02 | Finite square well | ⏳ |
+| 2 | QM-03 | Quantum harmonic oscillator | ⏳ |
+| 2 | QM-04 | Anharmonic oscillator | ⏳ |
+| 3 | QM-05 | Double-well potential | ⏳ |
+| 3 | QM-06 | Gaussian potential | ⏳ |
+| 4 | QM-07 | Linear potential | ⏳ |
+| 4 | QM-08 | Periodic potential | ⏳ |
+| 5 | TD-01 | Free Gaussian wave packet | ⏳ |
+| 5 | TD-02 | Wave packet in a harmonic oscillator | ⏳ |
+| 5 | TD-03 | Quantum barrier scattering | ⏳ |
+| 6 | TD-04 | Double-barrier tunneling | ⏳ |
+| 6 | TD-05 | Quantum quench | ⏳ |
+| 6 | TD-06 | Driven two-level system | ⏳ |
+| 7 | 3D-01 | Particle in a 3D box | ⏳ |
+| 7 | 3D-02 | Spherical potential well | ⏳ |
+| 8 | 3D-03 | Hydrogen atom | ⏳ |
+| 8 | 3D-04 | Stark effect | ⏳ |
+| 9 | SP-01 | Spin-1/2 in a magnetic field | ⏳ |
+| 9 | SP-02 | Addition of angular momentum | ⏳ |
+| 9 | SP-03 | Spin-1 system | ⏳ |
+| 9 | 3D-05 | Zeeman effect *(after SP-02)* | ⏳ |
+| 10 | AP-01 | Variational method | ⏳ |
+| 10 | AP-02 | Perturbation theory | ⏳ |
+| 11 | AP-03 | WKB approximation | ⏳ |
+| 12 | SC-01 | Potential step and barrier scattering | ⏳ |
+| 12 | SC-02 | Resonant tunneling | ⏳ |
+| 12 | SC-03 | Central-potential scattering | ⏳ |
+| 13 | ADV-01 | Anderson localization | ⏳ |
+| 13 | ADV-02 | SSH model | ⏳ |
+| 13 | ADV-03 | Berry phase | ⏳ |
+| 14 | ADV-04 | Chern insulator | ⏳ |
+| 14 | ADV-05 | Transverse-field Ising model | ⏳ |
+| 14 | ADV-06 | Heisenberg spin chain | ⏳ |
+| 15 | ADV-08 | Quantum entanglement *(before ADV-07)* | ⏳ |
+| 16 | ADV-07 | Open quantum systems | ⏳ |
+
+The two order changes (3D-05 after SP-02; ADV-08 before ADV-07) are explained in
+[syllabus/course_overview.md](syllabus/course_overview.md#3-review-of-the-original-architecture-missing-prerequisites-and-changes-to-the-order).
+
+## Testing
+
+```bash
+pip install -e .                 # makes the cqm helper package importable
+pytest tests/test_cqm.py         # helper-library unit tests
+pytest -m notebooks              # execute every notebook from a fresh kernel (Stage 4 validation)
+```
+
+Every notebook ends with a self-test cell that must print `ALL CHECKS PASSED`.

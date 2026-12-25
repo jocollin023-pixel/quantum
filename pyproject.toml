@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cqm"
+version = "0.1.0"
+description = "Helper utilities for the course 'Computational Quantum Mechanics: From Fundamental Problems to Research Applications'"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.26", "scipy>=1.11"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+markers = ["notebooks: executes course notebooks in fresh kernels (slower)"]

@@ -1,0 +1,20 @@
+# Computational Quantum Mechanics - Python environment
+# Core scientific stack (required by every notebook)
+numpy>=1.26
+scipy>=1.11
+matplotlib>=3.8
+sympy>=1.12
+
+# Jupyter environment
+jupyterlab>=4.0
+ipykernel>=6.25
+ipywidgets>=8.1
+
+# Testing and notebook validation (Stage 4)
+nbformat>=5.9
+nbconvert>=7.10
+pytest>=7.4
+
+# Optional: used selectively in Module 8 (open systems / entanglement).
+# Every notebook that uses QuTiP also contains a pure NumPy/SciPy implementation.
+# qutip>=5.0
