@@ -142,7 +142,7 @@ Status legend: ✅ developed and validated · ⏳ specified, not yet developed
 * **Challenge.** L2 narrow vs. broad packets; L3 compare with Tsu & Esaki (1973) qualitative I–V picture.
 * **References.** Tsu & Esaki (1973); Griffiths & Schroeter problem set on transfer matrices.
 
-### TD-05 Quantum Quench *(optional)* ⏳
+### TD-05 Quantum Quench *(optional)* ✅
 * **Problem.** Sudden change of the Hamiltonian: infinite well width doubled; HO frequency quench.
 * **Objectives.** Sudden approximation; overlap integrals; time evolution in the new eigenbasis; quantum revivals with period $T_\text{rev}=4mL^2/(\pi\hbar)$.
 * **Methods.** Overlaps (analytical + quadrature), eigen-expansion, Crank–Nicolson cross-check.
