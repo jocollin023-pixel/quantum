@@ -162,7 +162,7 @@ Status legend: ✅ developed and validated · ⏳ specified, not yet developed
 
 ## Module 3 — Three-Dimensional Quantum Mechanics
 
-### 3D-01 Particle in a Three-Dimensional Box ⏳
+### 3D-01 Particle in a Three-Dimensional Box ✅
 * **Objectives.** Separation of variables; degeneracies (cube vs. rectangular box, accidental degeneracies); Kronecker-sum construction of the 3D FD Hamiltonian $H=H_x\oplus H_y\oplus H_z$ (sparse).
 * **Methods.** Analytical, sparse Kronecker-sum diagonalization, separable 1D solution reuse (cost comparison).
 * **Verification.** Degeneracy pattern; isosurface/slice densities; agreement with analytical energies.

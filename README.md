@@ -54,7 +54,7 @@ Then open `notebooks/01_foundations/QM-01_infinite_square_well.ipynb`. See [docs
 | 6 | TD-04 | [Double-barrier tunneling](notebooks/02_time_dependent_qm/TD-04_double_barrier_tunneling.ipynb) | ✅ |
 | 6 | TD-05 | [Quantum quench](notebooks/02_time_dependent_qm/TD-05_quantum_quench.ipynb) | ✅ |
 | 6 | TD-06 | [Driven two-level system](notebooks/02_time_dependent_qm/TD-06_driven_two_level_system.ipynb) | ✅ |
-| 7 | 3D-01 | Particle in a 3D box | ⏳ |
+| 7 | 3D-01 | [Particle in a 3D box](notebooks/03_three_dimensional_qm/3D-01_particle_in_3d_box.ipynb) | ✅ |
 | 7 | 3D-02 | Spherical potential well | ⏳ |
 | 8 | 3D-03 | Hydrogen atom | ⏳ |
 | 8 | 3D-04 | Stark effect | ⏳ |
