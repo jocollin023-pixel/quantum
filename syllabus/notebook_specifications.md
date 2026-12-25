@@ -264,7 +264,7 @@ Status legend: ✅ developed and validated · ⏳ specified, not yet developed
 * **Objectives.** Berry connection; gauge invariance; discrete (Wilson-loop) Berry phase; spin-1/2 in a rotating field (phase $=-\Omega/2$, half the solid angle); Zak phase of the SSH model.
 * **Verification.** Gauge-invariant discrete formula converges; solid-angle result.
 
-### ADV-04 Chern Insulator ⏳
+### ADV-04 Chern Insulator ✅
 * **Objectives.** Two-band lattice model (Qi–Wu–Zhang); Berry curvature; Chern number via the Fukui–Hatsugai–Suzuki method; phase diagram vs. mass parameter; chiral edge states in a ribbon.
 * **Verification.** Integer Chern numbers on coarse grids; transitions at gap closings.
 

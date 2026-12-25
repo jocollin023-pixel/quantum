@@ -71,7 +71,7 @@ Then open `notebooks/01_foundations/QM-01_infinite_square_well.ipynb`. See [docs
 | 13 | ADV-01 | [Anderson localization](notebooks/07_advanced_quantum_models/ADV-01_anderson_localization.ipynb) | ✅ |
 | 13 | ADV-02 | [SSH model](notebooks/07_advanced_quantum_models/ADV-02_ssh_model.ipynb) | ✅ |
 | 13 | ADV-03 | [Berry phase](notebooks/07_advanced_quantum_models/ADV-03_berry_phase.ipynb) | ✅ |
-| 14 | ADV-04 | Chern insulator | ⏳ |
+| 14 | ADV-04 | [Chern insulator](notebooks/07_advanced_quantum_models/ADV-04_chern_insulator.ipynb) | ✅ |
 | 14 | ADV-05 | Transverse-field Ising model | ⏳ |
 | 14 | ADV-06 | Heisenberg spin chain | ⏳ |
 | 15 | ADV-08 | Quantum entanglement *(before ADV-07)* | ⏳ |
