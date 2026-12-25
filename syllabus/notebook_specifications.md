@@ -222,7 +222,7 @@ Status legend: ✅ developed and validated · ⏳ specified, not yet developed
 * **Verification.** Error scaling $O(\lambda^3)$ for 2nd-order energies.
 * **Challenge.** L3 Brillouin–Wigner vs. Rayleigh–Schrödinger.
 
-### AP-03 WKB Approximation ⏳
+### AP-03 WKB Approximation ✅
 * **Objectives.** Derivation from $\hbar$ expansion; connection formulas; Bohr–Sommerfeld quantization with Maslov index; tunneling probability $e^{-2\int\kappa\,dx}$; double-well splitting estimate.
 * **Verification.** Exact for HO energies; error decreasing with $n$ for other potentials; compare with FD from in-notebook computation.
 * **Challenge.** L3 quantization with hard walls (Maslov index changes).
