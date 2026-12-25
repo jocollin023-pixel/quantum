@@ -198,7 +198,7 @@ Status legend: ✅ developed and validated · ⏳ specified, not yet developed
 * **Verification.** Unitarity; $|\vec r|=1$ for pure states; precession frequency $\gamma B$.
 * **Challenge.** L2 spin echo; L3 adiabatic following.
 
-### SP-02 Addition of Angular Momentum ⏳
+### SP-02 Addition of Angular Momentum ✅
 * **Objectives.** Tensor products with `np.kron`; build $\vec J=\vec J_1\otimes 1+1\otimes\vec J_2$; numerical diagonalization of $J^2,J_z$; Clebsch–Gordan coefficients numerically (with phase convention fixing) vs. `sympy.physics.quantum.cg`.
 * **Verification.** Multiplets $j=|j_1-j_2|,\dots,j_1+j_2$; CG orthogonality; SymPy agreement to $10^{-12}$.
 * **Challenge.** L3 three spins and recoupling (6j symbols).
