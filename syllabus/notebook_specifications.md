@@ -250,7 +250,7 @@ Status legend: ✅ developed and validated · ⏳ specified, not yet developed
 
 ## Module 7 — Advanced Quantum Models
 
-### ADV-01 Anderson Localization ⏳
+### ADV-01 Anderson Localization ✅
 * **Objectives.** Tight-binding chain with on-site disorder $W$; sparse diagonalization; inverse participation ratio; Lyapunov exponent via transfer matrices; ensemble averaging with fixed seeds.
 * **Verification.** Clean limit band $E=-2t\cos k$; IPR scaling $\sim1/N$ (extended) vs. $N$-independent (localized); weak-disorder localization length compared with the perturbative result.
 * **Challenge.** L3 correlated disorder or the Aubry–André model.

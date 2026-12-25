@@ -68,7 +68,7 @@ Then open `notebooks/01_foundations/QM-01_infinite_square_well.ipynb`. See [docs
 | 12 | SC-01 | [Potential step and barrier scattering](notebooks/06_quantum_scattering/SC-01_step_and_barrier_scattering.ipynb) | ✅ |
 | 12 | SC-02 | [Resonant tunneling](notebooks/06_quantum_scattering/SC-02_resonant_tunneling.ipynb) | ✅ |
 | 12 | SC-03 | [Central-potential scattering](notebooks/06_quantum_scattering/SC-03_central_potential_scattering.ipynb) | ✅ |
-| 13 | ADV-01 | Anderson localization | ⏳ |
+| 13 | ADV-01 | [Anderson localization](notebooks/07_advanced_quantum_models/ADV-01_anderson_localization.ipynb) | ✅ |
 | 13 | ADV-02 | SSH model | ⏳ |
 | 13 | ADV-03 | Berry phase | ⏳ |
 | 14 | ADV-04 | Chern insulator | ⏳ |
