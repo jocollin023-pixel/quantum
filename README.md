@@ -49,7 +49,7 @@ Then open `notebooks/01_foundations/QM-01_infinite_square_well.ipynb`. See [docs
 | 4 | QM-07 | [Linear potential](notebooks/01_foundations/QM-07_linear_potential.ipynb) | ✅ |
 | 4 | QM-08 | [Periodic potential](notebooks/01_foundations/QM-08_periodic_potential.ipynb) | ✅ |
 | 5 | TD-01 | [Free Gaussian wave packet](notebooks/02_time_dependent_qm/TD-01_free_gaussian_packet.ipynb) | ✅ |
-| 5 | TD-02 | Wave packet in a harmonic oscillator | ⏳ |
+| 5 | TD-02 | [Wave packet in a harmonic oscillator](notebooks/02_time_dependent_qm/TD-02_harmonic_oscillator_packet.ipynb) | ✅ |
 | 5 | TD-03 | Quantum barrier scattering | ⏳ |
 | 6 | TD-04 | Double-barrier tunneling | ⏳ |
 | 6 | TD-05 | Quantum quench | ⏳ |

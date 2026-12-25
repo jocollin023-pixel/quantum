@@ -118,7 +118,7 @@ Status legend: ✅ developed and validated · ⏳ specified, not yet developed
 * **Challenge.** L2 aliasing and the Nyquist condition; L3 chirp and the phase-space (Wigner) picture.
 * **References.** Griffiths & Schroeter §2.4; Newman ch. 9.
 
-### TD-02 Wave Packet in a Harmonic Oscillator ⏳
+### TD-02 Wave Packet in a Harmonic Oscillator ✅
 * **Problem.** Displaced and squeezed Gaussians in a harmonic trap.
 * **Objectives.** Eigenstate expansion; matrix exponential `expm` vs. eigen-decomposition; coherent states (Poisson statistics, classical motion of $\langle x\rangle$); breathing of squeezed states.
 * **Methods.** (1) Eigenbasis expansion; (2) `scipy.linalg.expm` and `expm_multiply`; (3) split-operator (link to TD-03).
