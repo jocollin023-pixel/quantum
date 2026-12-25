@@ -236,7 +236,7 @@ Status legend: ✅ developed and validated · ⏳ specified, not yet developed
 * **Verification.** $R+T=1$; analytical agreement; reciprocity.
 * **Challenge.** L2 smooth (Eckart/Woods–Saxon) barriers; L3 reflectionless potentials.
 
-### SC-02 Resonant Tunneling ⏳
+### SC-02 Resonant Tunneling ✅
 * **Objectives.** S-matrix, unitarity; resonance positions/widths; Breit–Wigner fit; relation to quasi-bound states.
 * **Verification.** $S^\dagger S=1$; fitted widths vs. TD-04 decay rates (recomputed in-notebook).
 * **Challenge.** L3 superlattices and miniband formation.
