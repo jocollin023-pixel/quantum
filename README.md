@@ -42,7 +42,7 @@ Then open `notebooks/01_foundations/QM-01_infinite_square_well.ipynb`. See [docs
 | 1 | QM-00 | Numerical toolkit primer *(optional)* | ⏳ |
 | 1 | QM-01 | [Particle in an infinite square well](notebooks/01_foundations/QM-01_infinite_square_well.ipynb) | ✅ |
 | 1 | QM-02 | [Finite square well](notebooks/01_foundations/QM-02_finite_square_well.ipynb) | ✅ |
-| 2 | QM-03 | Quantum harmonic oscillator | ⏳ |
+| 2 | QM-03 | [Quantum harmonic oscillator](notebooks/01_foundations/QM-03_harmonic_oscillator.ipynb) | ✅ |
 | 2 | QM-04 | Anharmonic oscillator | ⏳ |
 | 3 | QM-05 | Double-well potential | ⏳ |
 | 3 | QM-06 | Gaussian potential | ⏳ |

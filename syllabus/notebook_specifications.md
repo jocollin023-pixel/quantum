@@ -52,7 +52,7 @@ Status legend: ✅ developed and validated · ⏳ specified, not yet developed
 * **Challenge.** L2 how domain truncation length must scale with $\kappa^{-1}$ near threshold; L3 behaviour of the last bound state as $V_0\to$ threshold.
 * **References.** Griffiths & Schroeter §2.6; Thijssen ch. 3; Numerov (1924).
 
-### QM-03 Quantum Harmonic Oscillator ⏳
+### QM-03 Quantum Harmonic Oscillator ✅
 * **Problem.** $V=\tfrac12 m\omega^2x^2$; the canonical benchmark for basis methods.
 * **Objectives.** Ladder-operator solution; Hermite functions via stable recursion; FD; basis-expansion matrix elements of $x$, $p$, $x^2$ from ladder operators; Gaussian variational method; convergence comparison.
 * **Methods.** (1) Analytical (ladder operators, SymPy checks of $[a,a^\dagger]=1$); (2) FD; (3) diagonalize $H$ in a truncated *scaled* HO basis with frequency $\Omega\neq\omega$ (shows basis-size convergence and truncation artifacts of $x^2$ computed as $X\cdot X$); (4) variational Gaussian (exact for the ground state) and a two-parameter trial function for the first excited state.
