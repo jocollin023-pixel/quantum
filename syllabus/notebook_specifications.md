@@ -231,7 +231,7 @@ Status legend: ✅ developed and validated · ⏳ specified, not yet developed
 
 ## Module 6 — Quantum Scattering
 
-### SC-01 Potential Step and Barrier Scattering ⏳
+### SC-01 Potential Step and Barrier Scattering ✅
 * **Objectives.** Analytical $R,T$; probability current; numerical integration of the TISE from the transmitted side for arbitrary potentials; transfer matrices for arbitrary potentials by slicing.
 * **Verification.** $R+T=1$; analytical agreement; reciprocity.
 * **Challenge.** L2 smooth (Eckart/Woods–Saxon) barriers; L3 reflectionless potentials.

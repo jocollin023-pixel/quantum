@@ -65,7 +65,7 @@ Then open `notebooks/01_foundations/QM-01_infinite_square_well.ipynb`. See [docs
 | 10 | AP-01 | [Variational method](notebooks/05_approximation_methods/AP-01_variational_method.ipynb) | ✅ |
 | 10 | AP-02 | [Perturbation theory](notebooks/05_approximation_methods/AP-02_perturbation_theory.ipynb) | ✅ |
 | 11 | AP-03 | [WKB approximation](notebooks/05_approximation_methods/AP-03_wkb_approximation.ipynb) | ✅ |
-| 12 | SC-01 | Potential step and barrier scattering | ⏳ |
+| 12 | SC-01 | [Potential step and barrier scattering](notebooks/06_quantum_scattering/SC-01_step_and_barrier_scattering.ipynb) | ✅ |
 | 12 | SC-02 | Resonant tunneling | ⏳ |
 | 12 | SC-03 | Central-potential scattering | ⏳ |
 | 13 | ADV-01 | Anderson localization | ⏳ |
