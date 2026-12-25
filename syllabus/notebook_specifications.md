@@ -179,7 +179,7 @@ Status legend: ✅ developed and validated · ⏳ specified, not yet developed
 * **Verification.** $E_{1s}$ to $10^{-8}$ Ha (Numerov); variational upper bound property of the Gaussian basis; radial densities and $\langle r\rangle=\tfrac12[3n^2-\ell(\ell+1)]$.
 * **Challenge.** L2 even-tempered basis optimization; L3 screened Coulomb (Yukawa) potential and the disappearance of bound states.
 
-### 3D-04 Stark Effect ⏳
+### 3D-04 Stark Effect ✅
 * **Objectives.** Linear Stark effect in $n=2$ (degenerate PT, splitting $\pm3eaF$), quadratic Stark effect of the ground state (polarizability $\alpha=\tfrac92 a_0^3$ in atomic units $4\pi\epsilon_0=1$); exact diagonalization in a truncated basis.
 * **Verification.** Small-field agreement with PT; selection rules $\Delta\ell=\pm1$, $\Delta m=0$ visible in the matrix.
 * **Challenge.** L3 field ionization: why the basis-truncated problem hides it.
