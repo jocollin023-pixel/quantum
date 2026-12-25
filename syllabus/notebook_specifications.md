@@ -168,7 +168,7 @@ Status legend: ✅ developed and validated · ⏳ specified, not yet developed
 * **Verification.** Degeneracy pattern; isosurface/slice densities; agreement with analytical energies.
 * **Challenge.** L2 Weyl's law for the counting function $N(E)$; L3 breaking degeneracy by deformation.
 
-### 3D-02 Spherical Potential Well ⏳
+### 3D-02 Spherical Potential Well ✅
 * **Objectives.** Radial equation for $u(r)=rR(r)$ with centrifugal term; infinite well energies from zeros of $j_\ell$; finite well matching with $h_\ell$.
 * **Methods.** FD on $u(r)$ with $u(0)=0$; Numerov; shooting.
 * **Verification.** Agreement with spherical Bessel zeros (`scipy.special.spherical_jn` + root finding); $\ell$-ordering of levels.
