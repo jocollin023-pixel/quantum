@@ -203,7 +203,7 @@ Status legend: ✅ developed and validated · ⏳ specified, not yet developed
 * **Verification.** Multiplets $j=|j_1-j_2|,\dots,j_1+j_2$; CG orthogonality; SymPy agreement to $10^{-12}$.
 * **Challenge.** L3 three spins and recoupling (6j symbols).
 
-### SP-03 Spin-1 Quantum System *(optional)* ⏳
+### SP-03 Spin-1 Quantum System *(optional)* ✅
 * **Objectives.** Spin-1 matrices from ladder operators; single-ion anisotropy $DS_z^2$; dynamics and comparison with spin-1/2 (no Bloch-sphere for general states; quadrupolar moments).
 * **Verification.** Commutation relations; $S^2=2\hbar^2$.
 * **Challenge.** L3 spin-1 as two symmetrized spin-1/2s.
