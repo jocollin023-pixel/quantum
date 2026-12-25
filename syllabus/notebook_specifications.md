@@ -193,7 +193,7 @@ Status legend: ✅ developed and validated · ⏳ specified, not yet developed
 
 ## Module 4 — Spin and Angular Momentum
 
-### SP-01 Spin-1/2 in a Magnetic Field ⏳
+### SP-01 Spin-1/2 in a Magnetic Field ✅
 * **Objectives.** Pauli algebra (SymPy-verified); $U(t)=\exp(-iHt/\hbar)$ closed form vs. `expm`; Larmor precession; Bloch-sphere representation; time-dependent fields (magnetic resonance).
 * **Verification.** Unitarity; $|\vec r|=1$ for pure states; precession frequency $\gamma B$.
 * **Challenge.** L2 spin echo; L3 adiabatic following.

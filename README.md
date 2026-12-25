@@ -58,7 +58,7 @@ Then open `notebooks/01_foundations/QM-01_infinite_square_well.ipynb`. See [docs
 | 7 | 3D-02 | [Spherical potential well](notebooks/03_three_dimensional_qm/3D-02_spherical_potential_well.ipynb) | ✅ |
 | 8 | 3D-03 | [Hydrogen atom](notebooks/03_three_dimensional_qm/3D-03_hydrogen_atom.ipynb) | ✅ |
 | 8 | 3D-04 | [Stark effect](notebooks/03_three_dimensional_qm/3D-04_stark_effect.ipynb) | ✅ |
-| 9 | SP-01 | Spin-1/2 in a magnetic field | ⏳ |
+| 9 | SP-01 | [Spin-1/2 in a magnetic field](notebooks/04_spin_angular_momentum/SP-01_spin_half_magnetic_field.ipynb) | ✅ |
 | 9 | SP-02 | Addition of angular momentum | ⏳ |
 | 9 | SP-03 | Spin-1 system | ⏳ |
 | 9 | 3D-05 | Zeeman effect *(after SP-02)* | ⏳ |
