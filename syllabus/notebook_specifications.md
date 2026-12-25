@@ -70,7 +70,7 @@ Status legend: ✅ developed and validated · ⏳ specified, not yet developed
 * **Challenge.** L2 radius of practical validity of PT; L3 reproduce the growth of perturbation coefficients discussed by Bender & Wu (1969).
 * **References.** Sakurai §5.1; Bender & Wu (1969).
 
-### QM-05 Double-Well Potential ⏳
+### QM-05 Double-Well Potential ✅
 * **Problem.** $V=V_0\,(x^2/a^2-1)^2$; tunneling between two minima.
 * **Objectives.** Symmetric/antisymmetric eigenstates; tunneling splitting $\Delta E$; its exponential dependence on barrier height and separation; link to tunneling dynamics (preview of time dependence).
 * **Methods.** (1) FD (sparse); (2) HO-basis expansion centred at $x=0$ (shows slow convergence for deep wells → method choice); (3) two-state model from localized states.
