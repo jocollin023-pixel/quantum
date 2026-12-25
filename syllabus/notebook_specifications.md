@@ -20,7 +20,7 @@ Status legend: ✅ developed and validated · ⏳ specified, not yet developed
 
 ## Module 1 — Foundations of Computational Quantum Mechanics
 
-### QM-00 Numerical Toolkit Primer *(optional, self-study)* ⏳
+### QM-00 Numerical Toolkit Primer *(optional, self-study)* ✅
 * **Problem.** A refresher on the numerical ideas used all course, motivated by a single question: *how accurately can a computer represent a second derivative?*
 * **Objectives.** Vectorize with NumPy; understand floating-point round-off and machine epsilon; derive finite-difference stencils from Taylor series; measure convergence order on log–log plots; know when to use dense, banded and sparse eigensolvers; time code and estimate memory.
 * **Mathematics.** Taylor expansion, truncation vs. round-off error, optimal step size $h_\text{opt}\sim\epsilon^{1/4}$ for the central second difference, Hermitian eigenproblems, condition numbers.

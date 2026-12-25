@@ -39,7 +39,7 @@ Then open `notebooks/01_foundations/QM-01_infinite_square_well.ipynb`. See [docs
 
 | Week | ID | Notebook | Status |
 |---|---|---|---|
-| 1 | QM-00 | Numerical toolkit primer *(optional)* | ⏳ |
+| 1 | QM-00 | [Numerical toolkit primer](notebooks/01_foundations/QM-00_numerical_toolkit_primer.ipynb) *(optional)* | ✅ |
 | 1 | QM-01 | [Particle in an infinite square well](notebooks/01_foundations/QM-01_infinite_square_well.ipynb) | ✅ |
 | 1 | QM-02 | [Finite square well](notebooks/01_foundations/QM-02_finite_square_well.ipynb) | ✅ |
 | 2 | QM-03 | [Quantum harmonic oscillator](notebooks/01_foundations/QM-03_harmonic_oscillator.ipynb) | ✅ |
