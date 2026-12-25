@@ -134,7 +134,7 @@ Status legend: ✅ developed and validated · ⏳ specified, not yet developed
 * **Challenge.** L2 packet energy below vs. above the barrier; L3 tunneling time debate (phase time vs. dwell time).
 * **References.** Feit, Fleck & Steiger (1982); Crank & Nicolson (1947).
 
-### TD-04 Double-Barrier Tunneling ⏳
+### TD-04 Double-Barrier Tunneling ✅
 * **Problem.** Resonant transmission through two rectangular barriers.
 * **Objectives.** Transfer matrices for piecewise-constant potentials (derived from continuity of $\psi,\psi'$); resonance conditions; quasi-bound states and their lifetimes in the time domain.
 * **Methods.** (1) Transfer matrix $T(E)$; (2) wave-packet propagation (Crank–Nicolson); (3) decay of probability inside the well vs. resonance width.

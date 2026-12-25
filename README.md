@@ -51,7 +51,7 @@ Then open `notebooks/01_foundations/QM-01_infinite_square_well.ipynb`. See [docs
 | 5 | TD-01 | [Free Gaussian wave packet](notebooks/02_time_dependent_qm/TD-01_free_gaussian_packet.ipynb) | ✅ |
 | 5 | TD-02 | [Wave packet in a harmonic oscillator](notebooks/02_time_dependent_qm/TD-02_harmonic_oscillator_packet.ipynb) | ✅ |
 | 5 | TD-03 | [Quantum barrier scattering](notebooks/02_time_dependent_qm/TD-03_barrier_scattering.ipynb) | ✅ |
-| 6 | TD-04 | Double-barrier tunneling | ⏳ |
+| 6 | TD-04 | [Double-barrier tunneling](notebooks/02_time_dependent_qm/TD-04_double_barrier_tunneling.ipynb) | ✅ |
 | 6 | TD-05 | Quantum quench | ⏳ |
 | 6 | TD-06 | Driven two-level system | ⏳ |
 | 7 | 3D-01 | Particle in a 3D box | ⏳ |
