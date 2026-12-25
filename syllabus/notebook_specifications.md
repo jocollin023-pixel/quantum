@@ -287,7 +287,7 @@ Status legend: ✅ developed and validated · ⏳ specified, not yet developed
 * **Verification.** Bell-state entropy $\ln2$; Werner state separable for $p\le1/3$; SVD vs. partial-trace entropies identical.
 * **Challenge.** L3 entanglement entropy scaling at criticality (Calabrese–Cardy).
 
-### ADV-07 Open Quantum Systems ⏳
+### ADV-07 Open Quantum Systems ✅
 * **Objectives.** Lindblad (GKSL) master equation; amplitude damping and dephasing; $T_1$, $T_2$; vectorized Liouvillian superoperator; `solve_ivp` vs. Liouvillian exponential; optional QuTiP cross-check.
 * **Verification.** Trace preservation; positivity; analytical decay curves; steady state from null space of the Liouvillian.
 * **Challenge.** L3 driven–dissipative steady states and Mollow-triplet-like spectra.
