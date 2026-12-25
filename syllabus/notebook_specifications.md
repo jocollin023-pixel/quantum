@@ -217,7 +217,7 @@ Status legend: ✅ developed and validated · ⏳ specified, not yet developed
 * **Verification.** Upper-bound property; helium estimate $-(27/16)^2$ Ha compared with the accepted ground-state energy (cited).
 * **Challenge.** L3 multi-parameter trial functions for helium.
 
-### AP-02 Perturbation Theory ⏳
+### AP-02 Perturbation Theory ✅
 * **Objectives.** Non-degenerate and degenerate PT to second order in matrix form; comparison with exact diagonalization; validity criterion $|V_{mn}|\ll|E_m-E_n|$.
 * **Verification.** Error scaling $O(\lambda^3)$ for 2nd-order energies.
 * **Challenge.** L3 Brillouin–Wigner vs. Rayleigh–Schrödinger.

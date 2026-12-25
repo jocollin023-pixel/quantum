@@ -63,7 +63,7 @@ Then open `notebooks/01_foundations/QM-01_infinite_square_well.ipynb`. See [docs
 | 9 | SP-03 | [Spin-1 system](notebooks/04_spin_angular_momentum/SP-03_spin_one_system.ipynb) | ✅ |
 | 9 | 3D-05 | [Zeeman effect](notebooks/03_three_dimensional_qm/3D-05_zeeman_effect.ipynb) *(after SP-02)* | ✅ |
 | 10 | AP-01 | [Variational method](notebooks/05_approximation_methods/AP-01_variational_method.ipynb) | ✅ |
-| 10 | AP-02 | Perturbation theory | ⏳ |
+| 10 | AP-02 | [Perturbation theory](notebooks/05_approximation_methods/AP-02_perturbation_theory.ipynb) | ✅ |
 | 11 | AP-03 | WKB approximation | ⏳ |
 | 12 | SC-01 | Potential step and barrier scattering | ⏳ |
 | 12 | SC-02 | Resonant tunneling | ⏳ |
