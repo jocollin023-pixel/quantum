@@ -96,7 +96,7 @@ Status legend: ✅ developed and validated · ⏳ specified, not yet developed
 * **Challenge.** L2 SI estimate for neutrons in Earth's gravity; L3 accuracy of the WKB formula vs. $n$.
 * **References.** Griffiths & Schroeter §9 (Airy functions).
 
-### QM-08 Periodic Potential ⏳
+### QM-08 Periodic Potential ✅
 * **Problem.** Particle in a 1D periodic potential (cosine potential and Kronig–Penney).
 * **Objectives.** Bloch theorem; Brillouin zone; plane-wave (central-equation) expansion; band gaps $\approx 2|V_G|$ in the weak-potential limit; tight-binding limit for deep potentials.
 * **Methods.** (1) Plane-wave basis diagonalization at each $k$; (2) FD on one unit cell with Bloch (twisted) boundary conditions $\psi(x+a)=e^{ika}\psi(x)$; (3) Kronig–Penney transcendental dispersion as reference.
