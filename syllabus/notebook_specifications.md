@@ -126,7 +126,7 @@ Status legend: ✅ developed and validated · ⏳ specified, not yet developed
 * **Challenge.** L3 dynamics in the anharmonic oscillator (dephasing and revivals).
 * **References.** Sakurai §2.3; Moler & Van Loan (2003).
 
-### TD-03 Quantum Barrier Scattering ⏳
+### TD-03 Quantum Barrier Scattering ✅
 * **Problem.** Gaussian wave packet incident on a rectangular (and smooth) barrier.
 * **Objectives.** Derive and implement split-operator FFT ($O(\Delta t^2)$ Strang splitting) and Crank–Nicolson (unitary, unconditionally stable); compute $R$ and $T$ from final probabilities; time-step convergence.
 * **Methods.** Split-operator; Crank–Nicolson with banded solver (`solve_banded`); absorbing boundaries (complex absorbing potential, optional).
