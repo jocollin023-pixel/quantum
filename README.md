@@ -74,7 +74,7 @@ Then open `notebooks/01_foundations/QM-01_infinite_square_well.ipynb`. See [docs
 | 14 | ADV-04 | [Chern insulator](notebooks/07_advanced_quantum_models/ADV-04_chern_insulator.ipynb) | ✅ |
 | 14 | ADV-05 | [Transverse-field Ising model](notebooks/07_advanced_quantum_models/ADV-05_transverse_field_ising.ipynb) | ✅ |
 | 14 | ADV-06 | [Heisenberg spin chain](notebooks/07_advanced_quantum_models/ADV-06_heisenberg_chain.ipynb) | ✅ |
-| 15 | ADV-08 | Quantum entanglement *(before ADV-07)* | ⏳ |
+| 15 | ADV-08 | [Quantum entanglement](notebooks/08_open_systems_research/ADV-08_entanglement.ipynb) *(before ADV-07)* | ✅ |
 | 16 | ADV-07 | Open quantum systems | ⏳ |
 
 The two order changes (3D-05 after SP-02; ADV-08 before ADV-07) are explained in

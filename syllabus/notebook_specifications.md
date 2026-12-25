@@ -282,7 +282,7 @@ Status legend: ✅ developed and validated · ⏳ specified, not yet developed
 
 ## Module 8 — Entanglement, Open Systems and Research Applications
 
-### ADV-08 Quantum Entanglement *(taught before ADV-07)* ⏳
+### ADV-08 Quantum Entanglement *(taught before ADV-07)* ✅
 * **Objectives.** Pure vs. mixed states; partial trace (reshape/`einsum` implementation); von Neumann entropy; Schmidt decomposition via SVD; concurrence; PPT criterion on Werner states; ground-state entanglement in TFIM/Heisenberg chains.
 * **Verification.** Bell-state entropy $\ln2$; Werner state separable for $p\le1/3$; SVD vs. partial-trace entropies identical.
 * **Challenge.** L3 entanglement entropy scaling at criticality (Calabrese–Cardy).
