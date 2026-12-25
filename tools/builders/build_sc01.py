@@ -244,19 +244,20 @@ T_rect = lambda E: 1 / (1 + V0**2 * np.sinh(np.sqrt(2 * (V0 - E)) * bw)**2 / (4 
 E_r = 0.5
 Rs, Ts, _, _ = slice_scatter(None, E_r, 0, bw, 1, 0.0, 0.0, edges=np.array([0.0, bw]), values=np.array([V0]))
 rect_slice_err = abs(Ts - T_rect(E_r))
-V_rect = lambda y: np.where((y > 0) & (y < bw), V0, 0.0) + np.where(np.isclose(y, 0) | np.isclose(y, bw), -V0 / 2, 0.0)
+V_rect = lambda y: np.where(np.isclose(y, 0, rtol=0, atol=1e-12) | np.isclose(y, bw, rtol=0, atol=1e-12), V0 / 2, np.where((y > 0) & (y < bw), V0, 0.0))   # mean value on the jumps
 rect_num = []
 for N in (400, 800, 1600, 3200):
     _, Tn, _, _ = numerov_scatter(V_rect, E_r, -5, 5, N, 0.0, 0.0)
     rect_num.append(abs(Tn - T_rect(E_r)))
 rect_order = -np.polyfit(np.log([400, 800, 1600, 3200]), np.log(rect_num), 1)[0]
 print(f"rectangular barrier E = {E_r}: one-slice transfer matrix error {rect_slice_err:.1e};  Numerov errors {np.array2string(np.array(rect_num), precision=2)} -> order {rect_order:.2f}")
-assert abs(-sl_order - 2) < 0.1 and max(c[2] for c in sl_conv) < 1e-12 and rect_slice_err < 1e-14
+print(f"grid contains both edges: {np.any(np.isclose(np.linspace(-5, 5, 401), 0, atol=1e-12))}, {np.any(np.isclose(np.linspace(-5, 5, 401), bw, atol=1e-12))}")
+assert abs(-sl_order - 2) < 0.1 and max(c[2] for c in sl_conv) < 1e-12 and rect_slice_err < 1e-14 and 2.5 < rect_order < 3.5
 ''')
 
 md(r"""
 **Two methods, complementary strengths.** Numerov converges as $h^4$ for smooth potentials but conserves flux only approximately. Slicing conserves flux exactly but converges as $h^2$. At a
-discontinuity Numerov drops to **first** order, even with grid points on the edges and the mean value there: its error expansion assumes a smooth $V$. Transfer matrices aligned with the
+discontinuity Numerov loses accuracy: here it converges as $h^3$ instead of $h^4$, with grid points on the edges and the mean value $V_0/2$ there. Its error expansion assumes a smooth $V$. Placing the grid point on the wrong side of a jump, or with a wrong value there, drops it to first order. Transfer matrices aligned with the
 discontinuities are exact. **Choose the method that matches the smoothness of the potential.**
 
 ### 5.3 Reflection from steps of varying sharpness
@@ -327,7 +328,7 @@ md(r"""
 | Method | Order (smooth $V$) | $R+T=1$ | Discontinuities | Cost per energy |
 |---|---|---|---|---|
 | analytic matching | exact | exact | natural | — (special cases only) |
-| Numerov from transmitted side | $h^4$ | to $O(h^4)$ | order drops to $\approx1$ | $O(N)$, one sweep |
+| Numerov from transmitted side | $h^4$ | to $O(h^4)$ | order drops ($h^3$ here, with mean value on the jump) | $O(N)$, one sweep |
 | sliced transfer matrices | $h^2$ | machine precision | exact if aligned | $O(N)$ $2\times2$ products |
 | wave packets (TD-03) | $\Delta t^2,h^2$ | norm conserved | fine | $O(N\,N_t)$, all energies at once |
 """)
@@ -474,6 +475,7 @@ checks["Numerov converges as h^4 on smooth step"] = abs(-num_order - 4) < 0.3
 checks["total reflection below threshold"] = abs(R_tr - 1) < 1e-8
 checks["slicing converges as h^2 and conserves flux exactly"] = abs(-sl_order - 2) < 0.1 and max(c[2] for c in sl_conv) < 1e-12
 checks["rectangular barrier exact with aligned slices"] = rect_slice_err < 1e-14
+checks["Numerov on rectangular barrier: reduced order h^3"] = 2.5 < rect_order < 3.5
 checks["Numerov matches exact Woods-Saxon R"] = dev_ws < 1e-7
 checks["reciprocity T_L = T_R (asymmetric V)"] = recip_dev < 1e-8
 checks["R + T = 1 and Numerov = slicing"] = unit_dev < 1e-8 and methods_dev < 1e-5

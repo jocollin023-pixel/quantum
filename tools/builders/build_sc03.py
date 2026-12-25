@@ -203,7 +203,7 @@ assert hs_dev < 1e-8 and sw_err[8000] < 1e-5 and abs(a_s_num / a_s_sw - 1) < 1e-
 ''')
 
 md(r"""
-Numerov reproduces the hard-sphere phase shifts to $10^{-10}$. For the square well its order drops from four to two because of the discontinuity at $r=a$ (with the mean value $-V_0$ used at the grid point on the jump; as in SC-01). It still reaches $2.5\times10^{-7}$ with 8000 points. For
+Numerov reproduces the hard-sphere phase shifts to $10^{-10}$. For the square well its order drops from four to two because of the discontinuity at $r=a$ (with the mean value $-V_0$ used at the grid point on the jump; SC-01 found a similar loss of order for a rectangular barrier). It still reaches $2.5\times10^{-7}$ with 8000 points. For
 this well, with $K_0a=2>\pi/2$, the scattering length is positive and larger than the well: $a_s\approx2.1a$. Why it is positive although the well is attractive is the subject of exercise 4.
 
 ### 5.2 Calogero's variable-phase method
