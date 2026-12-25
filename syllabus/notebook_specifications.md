@@ -174,7 +174,7 @@ Status legend: ✅ developed and validated · ⏳ specified, not yet developed
 * **Verification.** Agreement with spherical Bessel zeros (`scipy.special.spherical_jn` + root finding); $\ell$-ordering of levels.
 * **Challenge.** L3 shell structure / "magic numbers" in a finite spherical well.
 
-### 3D-03 Hydrogen Atom ⏳
+### 3D-03 Hydrogen Atom ✅
 * **Objectives.** Analytical hydrogenic solution ($E_n=-\tfrac{1}{2n^2}$ Ha), $\ell$-degeneracy; Numerov on a logarithmic grid; Gaussian basis set with overlap matrix (generalized eigenproblem `eigh(H,S)`).
 * **Verification.** $E_{1s}$ to $10^{-8}$ Ha (Numerov); variational upper bound property of the Gaussian basis; radial densities and $\langle r\rangle=\tfrac12[3n^2-\ell(\ell+1)]$.
 * **Challenge.** L2 even-tempered basis optimization; L3 screened Coulomb (Yukawa) potential and the disappearance of bound states.

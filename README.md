@@ -56,7 +56,7 @@ Then open `notebooks/01_foundations/QM-01_infinite_square_well.ipynb`. See [docs
 | 6 | TD-06 | [Driven two-level system](notebooks/02_time_dependent_qm/TD-06_driven_two_level_system.ipynb) | ✅ |
 | 7 | 3D-01 | [Particle in a 3D box](notebooks/03_three_dimensional_qm/3D-01_particle_in_3d_box.ipynb) | ✅ |
 | 7 | 3D-02 | [Spherical potential well](notebooks/03_three_dimensional_qm/3D-02_spherical_potential_well.ipynb) | ✅ |
-| 8 | 3D-03 | Hydrogen atom | ⏳ |
+| 8 | 3D-03 | [Hydrogen atom](notebooks/03_three_dimensional_qm/3D-03_hydrogen_atom.ipynb) | ✅ |
 | 8 | 3D-04 | Stark effect | ⏳ |
 | 9 | SP-01 | Spin-1/2 in a magnetic field | ⏳ |
 | 9 | SP-02 | Addition of angular momentum | ⏳ |
