@@ -35,7 +35,7 @@ Then open `notebooks/01_foundations/QM-01_infinite_square_well.ipynb`. See [docs
 
 ## Notebook index and development status
 
-✅ developed and validated · ⏳ specified (see [syllabus/notebook_specifications.md](syllabus/notebook_specifications.md))
+✅ developed and validated (specifications: [syllabus/notebook_specifications.md](syllabus/notebook_specifications.md))
 
 | Week | ID | Notebook | Status |
 |---|---|---|---|
@@ -85,7 +85,18 @@ The two order changes (3D-05 after SP-02; ADV-08 before ADV-07) are explained in
 ```bash
 pip install -e .                 # makes the cqm helper package importable
 pytest tests/test_cqm.py         # helper-library unit tests
-pytest -m notebooks              # execute every notebook from a fresh kernel (Stage 4 validation)
+pytest tests/test_solutions.py   # run and check all worked problem-set solutions (~25 s)
+pytest -m notebooks              # execute every notebook from a fresh kernel (Stage 4 validation, ~8 min)
 ```
+
+**Validation status:** all 37 notebooks execute from a fresh kernel and print `ALL CHECKS PASSED`; the slowest takes about 30 s on one CPU core.
+
+## Documentation
+
+| Audience | Document |
+|---|---|
+| Everyone | [Course overview and architecture](syllabus/course_overview.md), [weekly schedule](syllabus/weekly_schedule.md), [learning objectives](syllabus/learning_objectives.md), [references](syllabus/references.md) |
+| Students | [Installation](docs/installation.md), [student guide](docs/student_guide.md) (how to work through a notebook, assignment instructions), [problem sets](exercises/README.md), [research-project guidelines](research_projects/README.md) |
+| Instructors | [Instructor guide](docs/instructor_guide.md) (notes for every notebook, grading guidance), [worked solutions](exercises/solutions/) |
 
 Every notebook ends with a self-test cell that must print `ALL CHECKS PASSED`.

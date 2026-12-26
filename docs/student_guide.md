@@ -32,10 +32,18 @@ Every notebook has the same 11 sections, so you always know where to find things
 * Report numbers **with their uncertainty** (discretization error, statistical error).
 * Explain results **physically**.
 
+## Assignments
+
+* **Problem sets (6, 40 %).** Handed out from [exercises/problems/](../exercises/problems/), due in weeks 2, 4, 6, 9, 12 and 14. Each mixes derivations, implementation, a convergence study and physical interpretation.
+* **Notebook check-ins (10 %).** In the lab, show that you can run, modify and explain the week's notebook.
+* **Mid-term computational exam (week 8, 15 %).** Individual, open-notebook: implement and validate a method from Modules 1–3 on a new potential.
+* **Research project (35 %).** Proposal (week 11), progress report (week 15), final report and presentation (week 16). See the [guidelines](../research_projects/README.md).
+
 ## Submitting work
 
-Submit executable notebooks that run from a fresh kernel, with explanations, labelled figures, numerical results
-and conclusions. Research-challenge reports follow the template in `research_projects/`.
+Submit one executable notebook per assignment that runs from a fresh kernel (*Restart & Run All*), with explanations, labelled figures, numerical results and conclusions. For every numerical answer, include the evidence that it is converged (an error-vs-parameter plot or table). Research-challenge reports follow the template in `research_projects/`.
+
+**Academic honesty.** You may discuss methods with others, but code and text must be your own. AI assistants may be used only as the course policy allows; say where and how you used them.
 
 ## Getting help
 
