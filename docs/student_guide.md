@@ -43,8 +43,6 @@ Every notebook has the same 11 sections, so you always know where to find things
 
 Submit one executable notebook per assignment that runs from a fresh kernel (*Restart & Run All*), with explanations, labelled figures, numerical results and conclusions. For every numerical answer, include the evidence that it is converged (an error-vs-parameter plot or table). Research-challenge reports follow the template in `research_projects/`.
 
-**Academic honesty.** You may discuss methods with others, but code and text must be your own. AI assistants may be used only as the course policy allows; say where and how you used them.
-
 ## Getting help
 
 When asking for help, include: what you expected, what you got, the smallest piece of code that reproduces the
