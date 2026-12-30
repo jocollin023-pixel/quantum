@@ -374,6 +374,48 @@ except ImportError:
     explore()
 ''')
 
+# >>> added: interactive laboratory
+md(r"""
+### 7.2 Interactive parameter laboratory: shaping a trial function by hand
+
+Be the optimizer. The trial function is $\psi\propto(1+\beta x^2)\,e^{-\alpha x^2}$ in units $\hbar=m=1$. Parameters: $\alpha$, $\beta$, the potential, and its strength $g$.
+
+**Experiments:** (1) For the quartic well, minimize the energy with $\beta=0$ first and then with both parameters. How much does each step gain? (2) Compare the *energy* error with the *overlap* error: which is smaller, and why? (3) Try the double well. Which values of $\beta$ help, and what does the trial function look like?
+Move the sliders and predict the change *before* you release the mouse. Without `ipywidgets` the cell runs once with the default values.
+""")
+
+code(r'''
+def lab_trial(alpha=1.0, beta=0.0, potential="quartic", strength=1.0):
+    from scipy.linalg import eigh_tridiagonal
+    x = np.linspace(-7, 7, 1401); h = x[1] - x[0]
+    v = {"harmonic": 0.5 * strength * x**2, "quartic": strength * x**4, "linear |x|": strength * np.abs(x), "double well": strength * (x**2 - 1.5) ** 2}[potential]
+    w, u = eigh_tridiagonal(1 / h**2 + v, -0.5 / h**2 * np.ones(x.size - 1), select="i", select_range=(0, 0))
+    exact = u[:, 0] / np.sqrt(h) * np.sign(u[x.size // 2, 0])
+    def energy(a, b):
+        g = (1 + b * x**2) * np.exp(-a * x**2); dg = (2 * b * x - 2 * a * x * (1 + b * x**2)) * np.exp(-a * x**2)
+        return np.sum(0.5 * dg**2 + v * g**2) / np.sum(g**2), g / np.sqrt(np.sum(g**2) * h)
+    e, psi = energy(alpha, beta)
+    if np.sum(psi * exact) < 0:
+        psi = -psi
+    fig, ax = plt.subplots(1, 2, figsize=(11, 3.9))
+    ax[0].plot(x, exact, "k--", label="exact"); ax[0].plot(x, psi, "C3", label="trial"); ax[0].set(xlabel="$x$", ylabel="$\\psi$", xlim=(-4, 4)); ax[0].legend()
+    aa = np.linspace(0.1, 4, 120); ax[1].plot(aa, [energy(a, beta)[0] for a in aa]); ax[1].axhline(w[0], color="k", ls="--"); ax[1].plot(alpha, e, "ro")
+    ax[1].set(xlabel="$\\alpha$", ylabel="$\\langle H\\rangle$", title=f"energy at $\\beta={beta:g}$ (dashed: exact)", ylim=(w[0] - 0.1 * abs(w[0]) - 0.05, w[0] + 3 * abs(w[0]) + 0.5))
+    plt.tight_layout(); plt.show()
+    print(f"E_trial = {e:.5f}, E_exact = {w[0]:.5f}, excess {e - w[0]:.5f}; 1 - |overlap|^2 = {1 - (np.sum(psi * exact) * h) ** 2:.5f}")
+
+try:
+    import ipywidgets as widgets
+    widgets.interact(lab_trial, alpha=widgets.FloatSlider(value=1.0, min=0.1, max=4.0, step=0.05, continuous_update=False),
+                     beta=widgets.FloatSlider(value=0.0, min=-1.0, max=5.0, step=0.05, continuous_update=False),
+                     potential=widgets.Dropdown(options=['quartic', 'harmonic', 'linear |x|', 'double well'], value='quartic'),
+                     strength=widgets.FloatSlider(value=1.0, min=0.1, max=4.0, step=0.1, continuous_update=False))
+except ImportError:
+    print("ipywidgets not installed: static example.")
+    lab_trial()
+''')
+# <<< added: interactive laboratory
+
 md(r"""
 ## 8. Physical interpretation
 
@@ -386,6 +428,95 @@ $\langle x^2\rangle$, dipole moments and densities are only first-order accurate
 **Excited states.** Hylleraas–Undheim–MacDonald makes linear variation reliable for excited states too. It is the foundation of configuration-interaction and basis-set methods in chemistry, and of the
 Ritz values in Lanczos solvers.
 """)
+
+# >>> added: real-world problem
+md(r"""
+### 8.1 Real-world problem: is the negative hydrogen ion stable?
+
+**Problem.** The light of the Sun is absorbed mainly by H$^-$ ions in its atmosphere. This is only possible if a proton binds *two* electrons, that is, if the energy lies below $-0.5$ hartree (hydrogen atom plus a free electron). Does it? A variational calculation gives an upper bound, so *one* good trial function is a proof.
+
+**Method.** We compare three levels of theory for a nuclear charge $Z=1$:
+1. the screened product $e^{-\zeta(r_1+r_2)}$ of §4.4, with $E=-(Z-\tfrac5{16})^2$;
+2. Chandrasekhar's "in–out" function $e^{-ar_1-br_2}+e^{-br_1-ar_2}$ (1944), where the two electrons sit at different distances;
+3. Hylleraas functions $e^{-ks}s^it^{2j}u^m$, with $s=r_1+r_2$, $t=r_1-r_2$, $u=r_{12}$. They contain the electron–electron distance explicitly and lead to a generalized eigenvalue problem (§4.3).
+
+All integrals are elementary. For the Hylleraas basis, $\int_0^\infty\!ds\int_0^s\!du\int_0^u\!dt\;s^at^bu^ce^{-2ks}=\dfrac{(a+b+c+2)!}{(b+1)(b+c+2)(2k)^{a+b+c+3}}$.
+""")
+
+code(r'''
+from math import factorial
+from scipy.linalg import eigh
+from scipy.optimize import minimize, minimize_scalar
+from scipy import constants as SI
+
+def E_inout(p, Z=1.0):
+    """Energy of exp(-a r1 - b r2) + exp(-b r1 - a r2)."""
+    a, b = np.abs(p)
+    I = lambda q: 8 * np.pi / q**3                                          # int exp(-q r) d3r
+    K = lambda q: 4 * np.pi / q**2                                          # int exp(-q r)/r d3r
+    J = lambda p_, q: 4 * np.pi * (8 * np.pi / q**3 * (1 / p_**2 - 1 / (p_ + q) ** 2) - 8 * np.pi / (q**2 * (p_ + q) ** 3))   # with 1/r12
+    c = a + b
+    norm = I(2 * a) * I(2 * b) + I(c) ** 2
+    # -1/2 nabla^2 e^{-qr} = (-q^2/2 + q/r) e^{-qr}
+    one = -(a**2 + b**2) / 2 * norm + (a - Z) * K(2 * a) * I(2 * b) + (b - Z) * I(2 * a) * K(2 * b) + (a + b - 2 * Z) * K(c) * I(c)
+    return (one + J(2 * a, 2 * b) + J(c, c)) / norm
+
+def hylleraas(k, basis, Z=1.0):
+    """Lowest energy in the basis exp(-k s) s^i t^(2j) u^m."""
+    def integral(terms):
+        return sum(c * factorial(a + b + d + 2) / ((b + 1) * (b + d + 2) * (2 * k) ** (a + b + d + 3)) for (a, b, d), c in terms.items() if c != 0)
+    def mul(p, q):
+        out = {}
+        for (a, b, c), x in p.items():
+            for (d, e, f), y in q.items():
+                out[a + d, b + e, c + f] = out.get((a + d, b + e, c + f), 0) + x * y
+        return out
+    def add(*ps):
+        out = {}
+        for p in ps:
+            for key, x in p.items():
+                out[key] = out.get(key, 0) + x
+        return out
+    f = [{(i, 2 * j, m): 1.0} for i, j, m in basis]
+    ds = [add({(i, 2 * j, m): -k}, {(i - 1, 2 * j, m): i} if i else {}) for i, j, m in basis]
+    dt = [{(i, 2 * j - 1, m): 2 * j} if j else {} for i, j, m in basis]
+    du = [{(i, 2 * j, m - 1): m} if m else {} for i, j, m in basis]
+    vol = {(2, 0, 1): 1.0, (0, 2, 1): -1.0}                                 # u (s^2 - t^2)
+    su, tu = {(1, 0, 2): 1.0, (1, 2, 0): -1.0}, {(2, 1, 0): 1.0, (0, 1, 2): -1.0}   # s(u^2 - t^2), t(s^2 - u^2)
+    pot = {(1, 0, 1): -4.0 * Z, (2, 0, 0): 1.0, (0, 2, 0): -1.0}
+    nb = len(basis); Hm, Sm = np.zeros((nb, nb)), np.zeros((nb, nb))
+    for p in range(nb):
+        for q in range(p, nb):
+            kin = add(mul(ds[p], ds[q]), mul(dt[p], dt[q]), mul(du[p], du[q]))
+            cross = add(mul(su, add(mul(du[p], ds[q]), mul(du[q], ds[p]))), mul(tu, add(mul(du[p], dt[q]), mul(du[q], dt[p]))))
+            ff = mul(f[p], f[q])
+            Hm[p, q] = Hm[q, p] = integral(add(mul(vol, kin), cross, mul(pot, ff)))
+            Sm[p, q] = Sm[q, p] = integral(mul(vol, ff))
+    d = 1 / np.sqrt(np.diag(Sm))
+    return eigh(Hm * np.outer(d, d), Sm * np.outer(d, d), eigvals_only=True)[0]
+
+E_scr = -(1 - 5 / 16) ** 2
+opt_io = minimize(E_inout, (1.0, 0.3), method="Nelder-Mead", options=dict(xatol=1e-8, fatol=1e-12))
+hyl_check = hylleraas(1.7, [(0, 0, 0)], Z=2) - (1.7**2 - 4 * 1.7 + 5 / 8 * 1.7)      # known one-term helium energy
+print(f"Hylleraas code against the one-term helium formula: {hyl_check:.1e}")
+print(f"screened product:         {E_scr:.6f} Ha")
+print(f"in-out function:          {opt_io.fun:.6f} Ha   (a = {max(opt_io.x):.4f}, b = {min(opt_io.x):.4f})")
+E_hyl = {}
+for deg in (1, 2, 3, 4):
+    bas = [(i, j, m) for i in range(deg + 1) for j in range(deg // 2 + 1) for m in range(deg + 1) if i + 2 * j + m <= deg]
+    best = minimize_scalar(lambda k: hylleraas(k, bas), bounds=(0.35, 1.2), method="bounded", options=dict(xatol=1e-4))
+    E_hyl[deg] = best.fun
+    print(f"Hylleraas, {len(bas):2d} functions:  {best.fun:.6f} Ha   (k = {best.x:.3f})")
+Ha_eV = SI.physical_constants["Hartree energy in eV"][0]
+EA = (-0.5 - E_hyl[4]) * Ha_eV
+print(f"electron affinity >= {EA:.3f} eV; detachment threshold {SI.h * SI.c / SI.e / EA * 1e9:.0f} nm")
+''')
+
+md(r"""
+**Conclusion.** Yes: H$^-$ is stable. The screened product gives $-0.473$ Ha and would *wrongly* suggest that the second electron is not bound; an upper bound above $-0.5$ proves nothing. Chandrasekhar's function gives $-0.5133$ Ha, below the threshold, and therefore *proves* binding. Its parameters ($a=1.04$, $b=0.28$) show the physics: one electron stays close to the proton and the other is far away.
+The 22-term Hylleraas function reaches $-0.52767$ Ha (exact nonrelativistic value: $-0.52775$ Ha). The resulting electron affinity of 0.753 eV is close to the measured 0.754 eV. Light with a wavelength below about 1650 nm can detach the electron, so H$^-$ absorbs over the whole visible and near-infrared range, which makes it the main source of opacity in the solar photosphere.
+""")
+# <<< added: real-world problem
 
 md(r"""
 ## 9. Exercises
@@ -444,6 +575,7 @@ md(r"""
 """)
 
 self_test_cell(B, r'''
+checks["real problem: H- is bound (bounds decrease and stay above -0.527751 Ha)"] = abs(hyl_check) < 1e-12 and E_scr > -0.5 > opt_io.fun > E_hyl[2] > E_hyl[3] > E_hyl[4] > -0.527751 and abs(opt_io.fun + 0.5133) < 1e-4 and E_hyl[4] < -0.527  # added: real-world
 checks["SymPy: harmonic Gaussian exact, <1/r12> = 5Z/8, Z_eff = 27/16"] = results_sym["harmonic"][1] == smp.Rational(1, 2) and Vee == smp.Rational(5, 8) * Z and Z_opt == smp.Rational(27, 16)
 checks["FD reference agrees with Airy exact value"] = abs(E_lin[0] - lin_exact0) < 1e-6
 checks["one-parameter results are upper bounds"] = upper1

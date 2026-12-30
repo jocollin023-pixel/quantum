@@ -404,6 +404,46 @@ except ImportError:
     explore()
 ''')
 
+# >>> added: interactive laboratory
+md(r"""
+### 7.2 Interactive parameter laboratory: when does the perturbation series help?
+
+The oscillator $\tfrac12p^2+\tfrac12x^2+\lambda_3x^3+\lambda_4x^4$. Parameters: both couplings, the level $n$, and the highest order of the Rayleigh–Schrödinger series. The reference is diagonalization in 90 oscillator states.
+
+**Experiments:** (1) Set $\lambda_4=0.01$: how many orders are useful? (2) Raise $\lambda_4$ to 0.1. From which order does the error grow again? (3) Raise $n$. Why does the series fail earlier? (4) Set $\lambda_4=0$ and $\lambda_3=0.05$: why do odd orders vanish? (Without a quartic term the cubic potential has no true ground state. The basis only shows the long-lived one.)
+Move the sliders and predict the change *before* you release the mouse. Without `ipywidgets` the cell runs once with the default values.
+""")
+
+code(r'''
+def lab_series(cubic=0.0, quartic=0.03, level=0, order=12):
+    m = 90; n = np.arange(m); x = np.diag(np.sqrt(n[1:] / 2), 1); x = x + x.T
+    big = np.diag(np.sqrt(np.arange(1, m + 6) / 2), 1); big = big + big.T
+    v = cubic * np.linalg.matrix_power(big, 3)[:m, :m] + quartic * np.linalg.matrix_power(big, 4)[:m, :m]
+    e0 = n + 0.5; res = np.zeros(m); res[n != level] = 1 / (level - n[n != level])
+    psi = [np.eye(m)[level]]; en = [e0[level]]
+    for k in range(1, order + 1):                                          # Rayleigh-Schroedinger recursion
+        en.append(v[level] @ psi[k - 1])
+        psi.append(res * (v @ psi[k - 1] - sum(en[j] * psi[k - j] for j in range(1, k))))
+    w, u = np.linalg.eigh(np.diag(e0) + v); exact = w[np.argmax(np.abs(u[level]))]
+    partial = np.cumsum(en); err = np.abs(partial - exact) + 1e-16
+    q = np.linspace(-6, 6, 300); fig, ax = plt.subplots(1, 2, figsize=(11, 3.9))
+    ax[0].plot(q, q**2 / 2, "k:", lw=1); ax[0].plot(q, q**2 / 2 + cubic * q**3 + quartic * q**4); ax[0].axhline(exact, color="C3")
+    ax[0].set(xlabel="$x$", ylabel="$V$", ylim=(-1, max(6, 1.6 * exact)), title="potential and exact level")
+    ax[1].semilogy(err, "o-"); ax[1].set(xlabel="order", ylabel="|partial sum − exact|", title="error of the series"); plt.tight_layout(); plt.show()
+    print(f"exact {exact:.8f}; first order {partial[1]:.6f}; best order {np.argmin(err)} with error {err.min():.1e}")
+
+try:
+    import ipywidgets as widgets
+    widgets.interact(lab_series, cubic=widgets.FloatSlider(value=0.0, min=-0.1, max=0.1, step=0.005, continuous_update=False),
+                     quartic=widgets.FloatSlider(value=0.03, min=0.0, max=0.3, step=0.005, continuous_update=False),
+                     level=widgets.IntSlider(value=0, min=0, max=8, step=1, continuous_update=False),
+                     order=widgets.IntSlider(value=12, min=1, max=25, step=1, continuous_update=False))
+except ImportError:
+    print("ipywidgets not installed: static example.")
+    lab_series()
+''')
+# <<< added: interactive laboratory
+
 md(r"""
 ## 8. Physical interpretation
 
@@ -416,6 +456,56 @@ perturbation. The same idea explains why the Stark effect of hydrogen is linear 
 **When to stop.** The criterion $|\lambda V_{mn}|\ll|\Delta E|$ is local: it compares the coupling with the energy gaps. Convergence of the whole series is global and is controlled by singularities in the complex $\lambda$ plane. Many important
 series in physics, QED among them, are asymptotic. Their first few terms are extraordinarily accurate.
 """)
+
+# >>> added: real-world problem
+md(r"""
+### 8.1 Real-world problem: the proton radius from muonic hydrogen
+
+**Problem.** The proton is not a point. In 2010–2013 its charge radius was measured from the 2S–2P transition of *muonic* hydrogen, where a muon replaces the electron. The measured interval is 202.3706(23) meV (Antognini et al., *Science* **339**, 417, 2013). What is the radius? Why use muons?
+
+**Method.** Inside the proton the potential is weaker than $-e^2/4\pi\epsilon_0r$. For *any* charge distribution with mean square radius $r_p^2$ much smaller than the atom, first-order perturbation theory gives
+$$\Delta E_{nS}=\frac{2\pi}{3}\,\frac{e^2}{4\pi\epsilon_0}\,|\psi_{nS}(0)|^2r_p^2=\frac{2}{3}\,\frac{\alpha^4m_r^3c^4r_p^2}{\hbar^2n^3}.$$
+P states are almost unaffected. We check the $r_p^2$ law by integrating the perturbation of a uniformly charged sphere (radius $\sqrt{5/3}\,r_p$) with the full 2S wave function. Then we combine our coefficient with the QED prediction for a pointlike proton. In the published theory, $\Delta E=206.0336-5.2275\,r_p^2+0.0332$ meV ($r_p$ in fm); the last term is two-photon exchange.
+""")
+
+code(r'''
+from scipy import constants as SI
+from scipy.integrate import quad
+
+hc_fm = SI.hbar * SI.c / SI.e * 1e9                                         # hbar c in MeV fm (1e15 fm/m * 1e-6 MeV/eV)
+masses = {"electron": SI.m_e, "muon": SI.physical_constants["muon mass"][0]}
+
+def size_coeff(m_lep, n):
+    """First-order shift of an nS level per r_p^2, in eV/fm^2."""
+    mr = m_lep * SI.m_p / (m_lep + SI.m_p) * SI.c**2 / SI.e * 1e-6         # MeV
+    return 2 / 3 * SI.alpha**4 * mr**3 / (hc_fm**2 * n**3) * 1e6
+
+def sphere_shift_2S(m_lep, rp):
+    """First-order shift (eV) of the 2S level by a uniformly charged sphere, with the full wave function."""
+    mr = m_lep * SI.m_p / (m_lep + SI.m_p) * SI.c**2 / SI.e * 1e-6
+    aB = hc_fm / (SI.alpha * mr); Rs = np.sqrt(5 / 3) * rp
+    dV = lambda r: SI.alpha * hc_fm * (1 / r - (3 - (r / Rs) ** 2) / (2 * Rs))
+    dens = lambda r: (1 - r / (2 * aB)) ** 2 * np.exp(-r / aB) / (2 * aB**3)               # R_20^2
+    return quad(lambda r: dV(r) * dens(r) * r**2, 0, Rs, epsabs=0, epsrel=1e-11)[0] * 1e6
+
+for lep, m_lep in masses.items():
+    c2S = size_coeff(m_lep, 2)
+    print(f"{lep:9s}: 2S shift {c2S:.4e} eV/fm^2 = {c2S * SI.e / SI.h * 1e-3:.4g} kHz/fm^2;  sphere integral / r^2 law at 0.84 fm: {sphere_shift_2S(m_lep, 0.84) / (c2S * 0.84**2):.5f}")
+coef_mu = size_coeff(masses["muon"], 2) * 1e3                               # meV/fm^2
+gain_mu = size_coeff(masses["muon"], 2) / size_coeff(masses["electron"], 2)
+point_QED = 206.0336 + 0.0332                                               # meV, theory without the r_p^2 term
+rp_first = np.sqrt((point_QED - 202.3706) / coef_mu)
+rp_full = np.sqrt((point_QED - 202.3706) / 5.2275)
+print(f"muonic shift is {gain_mu:.3g} times the electronic one")
+print(f"coefficient: first order {coef_mu:.4f}, published {5.2275} meV/fm^2")
+print(f"proton radius: {rp_first:.4f} fm (our coefficient), {rp_full:.4f} fm (published coefficient); effect of r_p on the interval {coef_mu * rp_first**2:.2f} meV")
+''')
+
+md(r"""
+**Conclusion.** The radius is 0.841 fm with the published coefficient; our first-order coefficient alone gives 0.843 fm. The 0.6 % difference between the coefficients comes mainly from relativistic and radiative corrections. The muon is 207 times heavier than the electron, so its orbit is smaller and $|\psi(0)|^2$ is larger by the cube of the reduced-mass ratio: the finite-size shift is 6.4 million times larger and
+contributes 3.7 meV, or 2 % of the interval. This value was 4 % smaller than the radius accepted in 2010 (0.8768 fm), a discrepancy known as the "proton radius puzzle"; several later measurements with ordinary hydrogen and electron scattering support the smaller value. Perturbation theory is excellent here because $r_p$ is about 300 times smaller than the muonic Bohr radius: the exact integral deviates from the $r_p^2$ law by only 0.3 %.
+""")
+# <<< added: real-world problem
 
 md(r"""
 ## 9. Exercises
@@ -474,6 +564,7 @@ md(r"""
 """)
 
 self_test_cell(B, r'''
+checks["real problem: proton radius 0.84 fm from muonic hydrogen, coefficient within 1% of the published one"] = abs(coef_mu / 5.2275 - 1) < 0.01 and abs(rp_full - 0.8409) < 2e-4 and abs(sphere_shift_2S(masses["muon"], 0.84) / (coef_mu * 1e-3 * 0.84**2) - 1) < 0.01  # added: real-world
 checks["SymPy: E2 of x^4 and two-level expansion"] = sym_ok
 checks["matrix RSPT reproduces symbolic E1, E2"] = pt_vs_sym < 1e-10
 checks["linear perturbation: 2nd order exact, higher orders zero"] = abs(c_lin[2] + 0.5) < 1e-14 and np.all(np.abs(c_lin[3:]) < 1e-12)

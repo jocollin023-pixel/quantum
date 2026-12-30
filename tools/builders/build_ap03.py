@@ -443,6 +443,50 @@ except ImportError:
     explore()
 ''')
 
+# >>> added: interactive laboratory
+md(r"""
+### 7.2 Interactive parameter laboratory: tunnelling through barriers of any shape
+
+Barrier $V(x)=V_0\,(1-|x/a|^p)$ for $|x|<a$ ($\hbar=m=1$ units with adjustable mass). WKB, $T=1/(1+e^{2S})$ with $S=\int\kappa\,dx$, is compared with a transfer-matrix solution. Parameters: height, half-width, shape exponent $p$, mass and energy.
+
+**Experiments:** (1) $p=2$ is the parabolic barrier: where is WKB excellent? (2) Increase $p$ towards a rectangular barrier. Why does the *prefactor* become wrong while the slope of $\ln T$ stays right? (3) Make the barrier low or thin until $S\approx1$. What fails first? For $E>V_0$, WKB is not evaluated.
+Move the sliders and predict the change *before* you release the mouse. Without `ipywidgets` the cell runs once with the default values.
+""")
+
+code(r'''
+def lab_wkb_barrier(height=4.0, half_width=1.5, power=2.0, mass=1.0, energy=1.5):
+    n = 600; edges = np.linspace(-half_width, half_width, n + 1); mid = (edges[1:] + edges[:-1]) / 2; h = edges[1] - edges[0]
+    v = height * (1 - np.abs(mid / half_width) ** power)
+    def exact(e):
+        """Product of layer matrices for (psi, psi'), vectorized in the energy."""
+        k = np.sqrt(2 * mass * e); a, b, c, d = np.ones_like(e, complex), np.zeros_like(e, complex), np.zeros_like(e, complex), np.ones_like(e, complex)
+        for vj in v:
+            q = np.sqrt(2 * mass * (e - vj) + 0j) + 1e-12; co, si = np.cos(q * h), np.sin(q * h)
+            a, b, c, d = co * a + si / q * c, co * b + si / q * d, -q * si * a + co * c, -q * si * b + co * d
+        return 4 * k**2 / np.abs(1j * k * (a + d) + k**2 * b - c) ** 2
+    def wkb(e):
+        return 1 / (1 + np.exp(2 * np.sum(np.sqrt(np.maximum(2 * mass * (v - e), 0))) * h))
+    es = np.linspace(0.02, 1.5, 150) * height; below = es < height
+    fig, ax = plt.subplots(1, 2, figsize=(11, 3.9))
+    ax[0].plot(mid, v); ax[0].axhline(energy, color="C3"); ax[0].set(xlabel="$x$", ylabel="$V$", title="barrier and energy")
+    ax[1].semilogy(es, exact(es), label="transfer matrix"); ax[1].semilogy(es[below], [wkb(e) for e in es[below]], "k--", label="WKB")
+    ax[1].axvline(energy, color="C3", lw=0.8); ax[1].set(xlabel="$E$", ylabel="$T$"); ax[1].legend(); plt.tight_layout(); plt.show()
+    t_ex = exact(np.array([energy]))[0]
+    print(f"T exact {t_ex:.4e}" + (f", WKB {wkb(energy):.4e}, ratio {wkb(energy) / t_ex:.3f}" if energy < height else " (above the barrier)"))
+
+try:
+    import ipywidgets as widgets
+    widgets.interact(lab_wkb_barrier, height=widgets.FloatSlider(value=4.0, min=0.5, max=15.0, step=0.5, continuous_update=False),
+                     half_width=widgets.FloatSlider(value=1.5, min=0.3, max=4.0, step=0.1, continuous_update=False),
+                     power=widgets.FloatSlider(value=2.0, min=1.0, max=20.0, step=0.5, continuous_update=False),
+                     mass=widgets.FloatSlider(value=1.0, min=0.2, max=3.0, step=0.1, continuous_update=False),
+                     energy=widgets.FloatSlider(value=1.5, min=0.05, max=15.0, step=0.05, continuous_update=False))
+except ImportError:
+    print("ipywidgets not installed: static example.")
+    lab_wkb_barrier()
+''')
+# <<< added: interactive laboratory
+
 md(r"""
 ## 8. Physical interpretation
 
@@ -455,6 +499,63 @@ do, and why ammonia inverts at 24 GHz while heavier analogues invert far more sl
 **Where WKB fails.** Near turning points, for low-lying states of strongly anharmonic potentials, near barrier tops, and whenever the potential varies on the scale of the wavelength (a step, a hard
 wall). The Maslov index then changes; see the Level 3 challenge.
 """)
+
+# >>> added: real-world problem
+md(r"""
+### 8.1 Real-world problem: alpha decay: 24 orders of magnitude from one integral
+
+**Problem.** $^{212}$Po lives for less than a microsecond, $^{232}$Th for longer than the age of the universe. Their $\alpha$ energies differ only by a factor of 2.2. Explain this, and *predict* the half-life of $^{240}$Pu, which matters for the handling of plutonium.
+
+**Model (Gamow; Gurney and Condon, 1928).** An $\alpha$ particle inside the daughter nucleus hits the Coulomb barrier with a frequency $\nu=v/2R$ and escapes with probability $P=e^{-2S}$:
+$$S=\frac1\hbar\int_R^b\!\sqrt{2\mu\left(\frac{2Z_de^2}{4\pi\epsilon_0r}-Q\right)}\,dr,\qquad t_{1/2}=\frac{\ln2}{\nu\,P\,f}.$$
+Here $R=1.2\,(A_d^{1/3}+4^{1/3})$ fm and $b$ is the outer turning point. The single adjustable number $f$ (probability that an $\alpha$ particle is preformed, and errors of the simple model) is fitted to ten nuclides and then used for $^{240}$Pu, which is *not* in the fit. $Q$ values and half-lives are rounded evaluated data for ground-state $\alpha$ decays of even–even nuclei.
+""")
+
+code(r'''
+from scipy import constants as SI
+from scipy.integrate import quad
+
+yr = 365.25 * 86400
+# nuclide: (Z, A, Q in MeV, half-life in s)
+alpha_data = {"Po-212": (84, 212, 8.954, 2.95e-7), "Po-214": (84, 214, 7.834, 1.64e-4), "Rn-220": (86, 220, 6.405, 55.6),
+              "Rn-222": (86, 222, 5.590, 3.823 * 86400), "Pu-238": (94, 238, 5.593, 87.7 * yr), "Ra-226": (88, 226, 4.871, 1600 * yr),
+              "Th-230": (90, 230, 4.770, 7.54e4 * yr), "U-234": (92, 234, 4.858, 2.455e5 * yr), "U-238": (92, 238, 4.270, 4.468e9 * yr),
+              "Th-232": (90, 232, 4.082, 1.40e10 * yr)}
+MeV = 1e6 * SI.e
+ke2 = SI.e**2 / (4 * np.pi * SI.epsilon_0)
+
+def gamow_halflife(Z, A, Q):
+    """log10 of the half-life (s) without preformation factor, and the exponent 2S."""
+    mu = 4.0015 * (A - 4) / A * SI.atomic_mass
+    R = 1.2e-15 * ((A - 4) ** (1 / 3) + 4 ** (1 / 3)); b = 2 * (Z - 2) * ke2 / (Q * MeV)
+    S = quad(lambda th: 2 * b * np.sin(th) ** 2, 0, np.arccos(np.sqrt(R / b)))[0] * np.sqrt(2 * mu * Q * MeV) / SI.hbar   # r = b cos^2(th)
+    nu = np.sqrt(2 * Q * MeV / mu) / (2 * R)
+    return np.log10(np.log(2) / nu) + 2 * S / np.log(10), 2 * S
+
+calc_a = np.array([gamow_halflife(*v[:3])[0] for v in alpha_data.values()])
+expt_a = np.log10([v[3] for v in alpha_data.values()])
+log_f = -np.mean(expt_a - calc_a)
+resid_a = expt_a - (calc_a - log_f)
+print("nuclide   Q (MeV)     2S    log10 t (model)   log10 t (data)")
+for (nuc, v), c_t, x_t in zip(alpha_data.items(), calc_a, expt_a):
+    print(f"{nuc:8s} {v[2]:7.3f} {gamow_halflife(*v[:3])[1]:8.1f} {c_t - log_f:14.2f} {x_t:16.2f}")
+print(f"fitted factor f = {10**log_f:.3f}; rms deviation {np.sqrt(np.mean(resid_a**2)):.2f} decades over a range of {np.ptp(expt_a):.0f} decades")
+t_Pu240 = 10 ** (gamow_halflife(94, 240, 5.256)[0] - log_f) / yr
+print(f"prediction for Pu-240 (Q = 5.256 MeV): {t_Pu240:.0f} years; measured 6561 years")
+sens_a = gamow_halflife(94, 240, 5.156)[0] - gamow_halflife(94, 240, 5.256)[0]
+print(f"lowering Q by 0.1 MeV lengthens the half-life by a factor {10**sens_a:.1f}")
+x_gn = np.array([(v[0] - 2) / np.sqrt(v[2]) for v in alpha_data.values()])
+plt.figure(figsize=(7, 4)); plt.plot(x_gn, expt_a, "ko", label="data"); order_gn = np.argsort(x_gn); plt.plot(x_gn[order_gn], (calc_a - log_f)[order_gn], "C3x-", lw=0.8, label="WKB, one fitted constant")
+for nuc, xx, yy in zip(alpha_data, x_gn, expt_a):
+    plt.annotate(nuc, (xx, yy), textcoords="offset points", xytext=(6, -9), fontsize=7)
+plt.xlabel("$Z_d/\\sqrt{Q}$ (MeV$^{-1/2}$)"); plt.ylabel("$\\log_{10}(t_{1/2}/\\mathrm{s})$"); plt.legend(); plt.tight_layout(); plt.show()
+''')
+
+md(r"""
+**Conclusion.** One integral and one fitted constant reproduce half-lives over 24 decades with an rms error of 0.2 decades. The prediction for $^{240}$Pu, 6 200 years, is within 5 % of the measured 6 561 years; an agreement that good is partly luck, since the typical error is a factor of 1.6. The exponent $2S$ varies only from 32 to 89, but it is exponentiated, and that explains the enormous range: a change of $Q$ by 0.1 MeV
+changes the half-life of $^{240}$Pu by a factor of 4. The nuclear radius enters exponentially too, so the fitted $f$ depends strongly on the choice of 1.2 fm and should not be read as a measured preformation probability. The half-lives used are total ones; decays to excited daughter states (typically 20–30 % in the heavier nuclides) are ignored.
+""")
+# <<< added: real-world problem
 
 md(r"""
 ## 9. Exercises
@@ -516,6 +617,7 @@ md(r"""
 """)
 
 self_test_cell(B, r'''
+checks["real problem: alpha decay (rms < 0.5 decades, Pu-240 predicted within a factor 3)"] = np.sqrt(np.mean(resid_a**2)) < 0.5 and 1 / 3 < t_Pu240 / 6561 < 3  # added: real-world
 checks["SymPy: HO action 2 pi E, linear action, quartic integral, sech^2 theta"] = sym_ok
 checks["WKB exact for harmonic oscillator"] = ho_exact_err < 1e-10
 checks["WKB exact for Morse potential"] = morse_exact_err < 1e-9
