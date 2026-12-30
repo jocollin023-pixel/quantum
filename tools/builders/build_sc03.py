@@ -432,6 +432,53 @@ except ImportError:
     explore()
 ''')
 
+# >>> added: interactive laboratory
+md(r"""
+### 7.2 Interactive parameter laboratory: partial waves of a spherical well
+
+Scattering from $V=-V_0$ (or $+V_0$) for $r<R$, in units $\hbar^2/2\mu=1$. Phase shifts come from matching spherical Bessel functions. Parameters: strength (negative: repulsive), radius, wave number and the number of partial waves.
+
+**Experiments:** (1) Lower $k$ until the angular distribution is flat. Which condition on $kR$ applies? (2) Vary the strength at $k=0.2$ and find the values with a huge cross section. What happens to the bound states there? (3) Use too few partial waves at large $kR$: is the optical theorem still satisfied? (4) Find a strength where the low-energy cross section almost vanishes (Ramsauer–Townsend effect).
+Move the sliders and predict the change *before* you release the mouse. Without `ipywidgets` the cell runs once with the default values.
+""")
+
+code(r'''
+def lab_partial_waves(strength=4.0, radius=1.0, k=1.0, l_max=6):
+    from scipy.special import spherical_jn, spherical_yn, eval_legendre
+    ls = np.arange(l_max + 1)
+    def tan_delta(kk):
+        """tan(delta_l) for an array of wave numbers, shape (l, k)."""
+        out = []
+        for l in ls:
+            q = np.sqrt(kk**2 + strength + 0j) + 1e-10
+            j_in, dj_in = spherical_jn(l, q * radius), spherical_jn(l, q * radius, True)
+            j, dj, y, dy = (spherical_jn(l, kk * radius), spherical_jn(l, kk * radius, True), spherical_yn(l, kk * radius), spherical_yn(l, kk * radius, True))
+            out.append(np.real((kk * dj * j_in - q * dj_in * j) / (kk * dy * j_in - q * dj_in * y)))
+        return np.array(out)
+    ks = np.linspace(0.02, 8, 300); td = tan_delta(ks); s_l = 4 * np.pi / ks**2 * (2 * ls[:, None] + 1) * td**2 / (1 + td**2)
+    d0 = np.arctan(tan_delta(np.array([k]))[:, 0]); th = np.linspace(0, np.pi, 300)
+    f = sum((2 * l + 1) * np.exp(1j * d) * np.sin(d) * eval_legendre(l, np.cos(th)) for l, d in zip(ls, d0)) / k
+    fig, ax = plt.subplots(1, 2, figsize=(11, 3.9))
+    ax[0].semilogy(ks, s_l.sum(0), "k", label="total")
+    for l in ls[:4]:
+        ax[0].semilogy(ks, s_l[l], lw=1, label=f"$\\ell={l}$")
+    top = s_l.sum(0).max(); ax[0].axvline(k, color="r", lw=0.8); ax[0].set(xlabel="$k$", ylabel="$\\sigma$", ylim=(top * 1e-5, top * 2)); ax[0].legend(fontsize=8)
+    ax[1].plot(np.degrees(th), np.abs(f) ** 2); ax[1].set(xlabel="scattering angle (degrees)", ylabel="$d\\sigma/d\\Omega$", title=f"$k={k:g}$", ylim=(0, None)); plt.tight_layout(); plt.show()
+    sig = 4 * np.pi / k**2 * np.sum((2 * ls + 1) * np.sin(d0) ** 2)
+    print(f"sigma = {sig:.4f} (geometric pi R^2 = {np.pi * radius**2:.3f}); optical theorem 4 pi Im f(0)/k = {4 * np.pi / k * f[0].imag:.4f}; largest partial wave included contributes {4 * np.pi / k**2 * (2 * l_max + 1) * np.sin(d0[-1])**2:.1e}")
+
+try:
+    import ipywidgets as widgets
+    widgets.interact(lab_partial_waves, strength=widgets.FloatSlider(value=4.0, min=-30.0, max=30.0, step=0.1, continuous_update=False),
+                     radius=widgets.FloatSlider(value=1.0, min=0.3, max=3.0, step=0.1, continuous_update=False),
+                     k=widgets.FloatSlider(value=1.0, min=0.1, max=8.0, step=0.1, continuous_update=False),
+                     l_max=widgets.IntSlider(value=6, min=0, max=25, step=1, continuous_update=False))
+except ImportError:
+    print("ipywidgets not installed: static example.")
+    lab_partial_waves()
+''')
+# <<< added: interactive laboratory
+
 md(r"""
 ## 8. Physical interpretation
 
@@ -444,6 +491,66 @@ scattering theory builds on this. A state that is *almost* bound shows up as a r
 **High energy: waves and shadows.** A hard sphere removes $\pi a^2$ of the beam *and* creates a forward diffraction peak carrying another $\pi a^2$. This is Babinet's principle in quantum form. The total $2\pi a^2$ is twice the classical answer
 at any wavelength short enough to resolve the sphere: the shadow is part of the scattering.
 """)
+
+# >>> added: real-world problem
+md(r"""
+### 8.1 Real-world problem: slow neutrons on protons, and the hidden spin dependence
+
+**Problem.** Water slows down neutrons in a reactor because neutrons scatter strongly from protons. The measured cross section for slow neutrons on free protons is about 20.4 barn. The deuteron, the only bound np state, has spin 1. If the force in this spin state were the whole story, how large would the cross section be? What does the difference tell us?
+
+**Method.** Each spin state is modelled by a square well, whose depth and radius are fitted to the measured scattering length $a$ and effective range $r_0$: $a_t=5.42$ fm, $r_t=1.76$ fm (triplet), $a_s=-23.7$ fm, $r_s=2.75$ fm (singlet). For a well with $K_0R=\sqrt{2\mu V_0}R/\hbar$,
+$$a=R\left(1-\frac{\tan K_0R}{K_0R}\right),\qquad r_0=R-\frac{1}{K_0^2a}-\frac{R^3}{3a^2}.$$
+With *unpolarized* particles, $\sigma=\tfrac34\sigma_t+\tfrac14\sigma_s$. Only the s wave matters below 10 MeV, as we check. The deuteron energy is a prediction, not an input.
+""")
+
+code(r'''
+from scipy import constants as SI
+from scipy.optimize import brentq as brentq_np, fsolve
+from scipy.special import spherical_jn, spherical_yn
+
+mu_np = SI.m_n * SI.m_p / (SI.m_n + SI.m_p)
+h2_2mu = SI.hbar**2 / (2 * mu_np) / (1e6 * SI.e) * 1e30                     # MeV fm^2
+
+def fit_well(a, r0, K_guess, R_guess):
+    """Depth (MeV) and radius (fm) of the square well with scattering length a and effective range r0."""
+    eqs = lambda p: (np.cos(p[0]) * (a - p[1]) + p[1] * np.sin(p[0]) / p[0], p[1] - p[1] ** 2 / (p[0] ** 2 * a) - p[1] ** 3 / (3 * a**2) - r0)
+    (x, R), info, ok, msg = fsolve(eqs, (K_guess, R_guess), full_output=True, xtol=1e-13)
+    assert ok == 1, msg
+    return h2_2mu * (x / R) ** 2, R
+
+wells = {"triplet": fit_well(5.42, 1.76, 1.8, 2.0), "singlet": fit_well(-23.7, 2.75, 1.5, 2.6)}
+
+def sigma_l(E_lab, V0, R, l):
+    """Partial cross section in barn; E_lab in MeV (proton at rest)."""
+    k = np.sqrt(E_lab * mu_np / SI.m_n / h2_2mu); q = np.sqrt(k**2 + V0 / h2_2mu)
+    j_in, dj_in = spherical_jn(l, q * R), q * spherical_jn(l, q * R, True)
+    num = k * spherical_jn(l, k * R, True) * j_in - dj_in * spherical_jn(l, k * R)
+    den = k * spherical_yn(l, k * R, True) * j_in - dj_in * spherical_yn(l, k * R)
+    return 4 * np.pi / k**2 * (2 * l + 1) * num**2 / (num**2 + den**2) * 0.01   # fm^2 -> barn
+
+for chan, (V0, R) in wells.items():
+    print(f"{chan}: V0 = {V0:.2f} MeV, R = {R:.3f} fm, K0 R / (pi/2) = {np.sqrt(V0 / h2_2mu) * R / (np.pi / 2):.3f}")
+V0t, Rt = wells["triplet"]
+E_deut = brentq_np(lambda Eb: np.sqrt(V0t - Eb) / np.tan(np.sqrt((V0t - Eb) / h2_2mu) * Rt) + np.sqrt(Eb), 0.1, 10)
+print(f"triplet bound state: {E_deut:.3f} MeV (measured deuteron binding energy 2.225 MeV)")
+def sigma_np(E_lab, l=0):
+    return 0.75 * sigma_l(E_lab, *wells["triplet"], l) + 0.25 * sigma_l(E_lab, *wells["singlet"], l)
+sig_low, sig_trip = sigma_np(1e-6), sigma_l(1e-6, *wells["triplet"], 0)
+print(f"\nslow neutrons (1 eV): spin-independent guess {sig_trip:.2f} b; with both spin states {sig_low:.2f} b")
+print("E_lab (MeV)   sigma s wave (b)   p-wave share")
+for E_np in (0.01, 0.1, 1.0, 5.0, 10.0):
+    print(f"{E_np:9.2f}   {sigma_np(E_np):14.3f}   {sigma_np(E_np, 1) / sigma_np(E_np):12.1e}")
+Es_np = np.logspace(-5, 1, 200)
+plt.figure(figsize=(7.5, 3.8)); plt.loglog(Es_np, sigma_np(Es_np), "k", label="unpolarized")
+plt.loglog(Es_np, sigma_l(Es_np, *wells["triplet"], 0), "--", label="triplet only"); plt.loglog(Es_np, sigma_l(Es_np, *wells["singlet"], 0), ":", label="singlet only")
+plt.xlabel("laboratory neutron energy (MeV)"); plt.ylabel("$\\sigma$ (barn)"); plt.legend(); plt.tight_layout(); plt.show()
+''')
+
+md(r"""
+**Conclusion.** The triplet force that binds the deuteron gives only 3.7 b for slow neutrons. The measured 20.4 b requires a second, much larger contribution (about 70 b in the singlet state, with weight ¼). This is how Wigner explained the data in 1935: nuclear forces depend on spin. The singlet well has 92 % of the depth needed for a bound state, so the np system with spin 0 is *almost* bound, and this near miss makes the scattering length
+large and negative. The triplet well predicts the deuteron energy to better than 1 % from scattering data alone. The cross section falls to about 4.3 b at 1 MeV and 0.9 b at 10 MeV, so fast neutrons travel much farther in water than slow ones. In real water at thermal energies the proton is bound in a molecule, which raises the cross section further.
+""")
+# <<< added: real-world problem
 
 md(r"""
 ## 9. Exercises
@@ -504,6 +611,7 @@ md(r"""
 """)
 
 self_test_cell(B, r'''
+checks["real problem: np scattering 20.4 b needs the singlet state; deuteron energy within 3%"] = abs(sig_low - 20.4) < 0.2 and sig_trip < 4 and abs(E_deut / 2.225 - 1) < 0.03 and sigma_np(5.0, 1) / sigma_np(5.0) < 0.05  # added: real-world
 checks["SymPy: hard-sphere delta_0, 4 pi a^2, optical identity, square-well a_s"] = sym_ok
 checks["Numerov reproduces hard-sphere tan delta = j/n"] = hs_dev < 1e-8
 checks["Numerov reproduces square-well phase shifts and a_s"] = sw_err[8000] < 1e-5 and abs(a_s_num / a_s_sw - 1) < 1e-4

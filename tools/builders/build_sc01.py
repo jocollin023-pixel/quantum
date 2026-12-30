@@ -401,6 +401,50 @@ except ImportError:
     explore()
 ''')
 
+# >>> added: interactive laboratory
+md(r"""
+### 7.2 Interactive parameter laboratory: design a potential and measure its reflectivity
+
+A potential step of height $V_R$ with an additional barrier (or well) in front of it, all edges rounded over a length $s$ ($\hbar=m=1$). Reflection and transmission come from sliced transfer matrices. Parameters: step height, barrier height, barrier width, edge length and the marked energy.
+
+**Experiments:** (1) No barrier: how does the reflection above the step decrease when the edge becomes smooth? (2) Choose $V_R=2$, energy 3, and find a layer that *suppresses* the reflection (an antireflection coating). (3) For $E<V_R$, check that $R=1$ whatever the barrier. (4) Use a negative barrier: does an attractive well reflect?
+Move the sliders and predict the change *before* you release the mouse. Without `ipywidgets` the cell runs once with the default values.
+""")
+
+code(r'''
+def lab_step_barrier(step=2.0, barrier=0.0, width=1.5, smooth=0.05, energy=3.0):
+    lo, hi = -width - 8 * smooth, 8 * smooth
+    n = 500; edges = np.linspace(lo, hi, n + 1); mid = (edges[1:] + edges[:-1]) / 2; h = edges[1] - edges[0]
+    up = lambda x: 0.5 * (1 + np.tanh(x / smooth))
+    v = barrier * (up(mid + width) - up(mid)) + step * up(mid)
+    def reflect(e):
+        k1, k2 = np.sqrt(2 * e), np.sqrt(2 * (e - step) + 0j)
+        psi, dpsi = np.ones_like(e, complex), 1j * k2                       # transmitted wave, integrated from right to left
+        for vj in v[::-1]:
+            q = np.sqrt(2 * (e - vj) + 0j) + 1e-12; c, s = np.cos(q * h), np.sin(q * h)
+            psi, dpsi = c * psi - s / q * dpsi, q * s * psi + c * dpsi
+        a, b = (psi + dpsi / (1j * k1)) / 2, (psi - dpsi / (1j * k1)) / 2
+        return np.abs(b / a) ** 2, np.real(k2) / k1 / np.abs(a) ** 2
+    es = np.linspace(0.02, 8, 400); r, t = reflect(es); r0, t0 = reflect(np.array([energy]))
+    fig, ax = plt.subplots(1, 2, figsize=(11, 3.9))
+    pad = np.r_[lo - 2, lo, mid, hi, hi + 2]; ax[0].plot(pad, np.r_[0, 0, v, step, step]); ax[0].axhline(energy, color="C3"); ax[0].set(xlabel="$x$", ylabel="$V$")
+    ax[1].plot(es, r, label="$R$"); ax[1].plot(es, t, label="$T$"); ax[1].axvline(energy, color="C3", lw=0.8)
+    ax[1].set(xlabel="$E$", ylim=(-0.02, 1.02)); ax[1].legend(); plt.tight_layout(); plt.show()
+    print(f"R = {r0[0]:.5f}, T = {t0[0]:.5f}, R + T - 1 = {r0[0] + t0[0] - 1:.1e}")
+
+try:
+    import ipywidgets as widgets
+    widgets.interact(lab_step_barrier, step=widgets.FloatSlider(value=2.0, min=-3.0, max=6.0, step=0.1, continuous_update=False),
+                     barrier=widgets.FloatSlider(value=0.0, min=-5.0, max=6.0, step=0.1, continuous_update=False),
+                     width=widgets.FloatSlider(value=1.5, min=0.1, max=4.0, step=0.05, continuous_update=False),
+                     smooth=widgets.FloatSlider(value=0.05, min=0.01, max=1.0, step=0.01, continuous_update=False),
+                     energy=widgets.FloatSlider(value=3.0, min=0.1, max=8.0, step=0.1, continuous_update=False))
+except ImportError:
+    print("ipywidgets not installed: static example.")
+    lab_step_barrier()
+''')
+# <<< added: interactive laboratory
+
 md(r"""
 ## 8. Physical interpretation
 
@@ -413,6 +457,59 @@ surface potential only at very low energies (quantum reflection).
 **Reciprocity.** Time-reversal symmetry (a real potential) and current conservation together fix $T_{L\to R}=T_{R\to L}$. A potential cannot act as a one-way valve for a stationary beam,
 however asymmetric it is. This is the quantum analogue of the reciprocity theorems of optics and acoustics. Breaking it requires a magnetic field or dissipation.
 """)
+
+# >>> added: real-world problem
+md(r"""
+### 8.1 Real-world problem: a bottle for neutrons
+
+**Problem.** The lifetime of the free neutron (about 880 s) is measured by storing ultracold neutrons in a material bottle. Which neutrons does a nickel wall reflect? The bottle is made of aluminium with a thin nickel coating: how thick must the coating be so that a 150 neV neutron tunnels through it less than once in $10^{4}$ wall collisions?
+
+**Model.** A slow neutron has a wavelength much longer than the atomic spacing, so matter acts as a constant potential (Fermi pseudopotential)
+$$V=\frac{2\pi\hbar^2}{m_n}\,n\,b,$$
+where $n$ is the number density of nuclei and $b$ the bound coherent scattering length: 10.3 fm for Ni and 3.45 fm for Al. The wall is therefore a barrier of thickness $d$ (Ni) followed by a lower step (Al): exactly the structure of §4.2. We match the waves at both interfaces and compare with the estimate $e^{-2\kappa d}$. Absorption is neglected.
+""")
+
+code(r'''
+from scipy import constants as SI
+from scipy.optimize import brentq as brentq_ucn
+
+def fermi_potential(density, molar_mass, b_fm):
+    """Fermi pseudopotential in neV; density in g/cm^3, molar mass in g/mol."""
+    n_dens = density * 1e6 / molar_mass * SI.N_A
+    return 2 * np.pi * SI.hbar**2 * n_dens * b_fm * 1e-15 / SI.m_n / SI.e * 1e9
+
+V_wall = {"Ni": fermi_potential(8.908, 58.693, 10.3), "Al": fermi_potential(2.70, 26.982, 3.449)}
+for el, vv in V_wall.items():
+    print(f"{el}: V = {vv:.0f} neV, critical velocity {np.sqrt(2 * vv * 1e-9 * SI.e / SI.m_n):.2f} m/s, "
+          f"temperature equivalent {vv * 1e-9 * SI.e / SI.k * 1e3:.1f} mK, height in gravity {vv * 1e-9 * SI.e / (SI.m_n * SI.g):.2f} m")
+
+def coating_T(E_neV, d_nm):
+    """Transmission vacuum -> Ni film (thickness d) -> bulk Al for normal incidence, by exact matching."""
+    kk = lambda V: np.sqrt(2 * SI.m_n * (E_neV - V) * 1e-9 * SI.e + 0j) / SI.hbar * 1e-9          # 1/nm
+    k1, k2, k3 = kk(0), kk(V_wall["Ni"]), kk(V_wall["Al"])
+    c, s = np.cos(k2 * d_nm), np.sin(k2 * d_nm)
+    amp = 2 * k1 / ((k1 + k3) * c - 1j * (k2 + k1 * k3 / k2) * s)
+    return np.real(k3) / np.real(k1) * np.abs(amp) ** 2
+
+E_ucn = 150.0
+kap_ucn = np.sqrt(2 * SI.m_n * (V_wall["Ni"] - E_ucn) * 1e-9 * SI.e) / SI.hbar * 1e-9
+print(f"\n150 neV neutron: velocity {np.sqrt(2 * E_ucn * 1e-9 * SI.e / SI.m_n):.2f} m/s, penetration depth 1/kappa = {1 / kap_ucn:.1f} nm")
+for d_ni in (0, 20, 50, 100, 200):
+    print(f"Ni thickness {d_ni:4d} nm: loss per collision {coating_T(E_ucn, d_ni):.2e}   (exp(-2 kappa d) = {np.exp(-2 * kap_ucn * d_ni):.2e})")
+d_min = brentq_ucn(lambda d: np.log(coating_T(E_ucn, d) / 1e-4), 10, 300)
+print(f"required thickness for 1e-4: {d_min:.0f} nm")
+E_scan = np.linspace(1, 400, 800); plt.figure(figsize=(7.5, 3.6))
+for d_ni in (20, 50, 100):
+    plt.semilogy(E_scan, [coating_T(e, d_ni) if e > V_wall["Al"] else np.nan for e in E_scan], label=f"{d_ni} nm")
+plt.axvline(V_wall["Ni"], color="k", ls=":"); plt.axvline(V_wall["Al"], color="0.6", ls=":"); plt.axhline(1e-4, color="C3", lw=0.8)
+plt.xlabel("neutron energy (neV); dotted: Al and Ni potentials"); plt.ylabel("transmission into the wall"); plt.ylim(1e-9, 2); plt.legend(title="Ni coating"); plt.tight_layout(); plt.show()
+''')
+
+md(r"""
+**Conclusion.** Nickel reflects neutrons below 245 neV (slower than about 6.9 m/s) at *every* angle of incidence, so a nickel bottle can store them; aluminium alone holds only neutrons below 54 neV. For 150 neV the wave penetrates about 15 nm into the nickel, and a coating of only 78 nm reduces the tunnelling loss to $10^{-4}$ per collision. The simple estimate $e^{-2\kappa d}$ has the right slope but is too small by a factor of about 4,
+because it leaves out the matching prefactor. In real bottles the losses are dominated by absorption and inelastic scattering in the first nanometres (often by hydrogen on the surface) and by neutrons just below the critical velocity. The same three numbers show why such neutrons are special: 245 neV corresponds to a temperature of 3 mK, or to a height of only 2.4 m in the Earth's gravitational field.
+""")
+# <<< added: real-world problem
 
 md(r"""
 ## 9. Exercises
@@ -470,6 +567,7 @@ md(r"""
 """)
 
 self_test_cell(B, r'''
+checks["real problem: UCN mirror (Ni 240-256 neV, Al 54 neV, thickness gives 1e-4)"] = 240 < V_wall["Ni"] < 256 and abs(V_wall["Al"] - 54) < 1.5 and abs(coating_T(E_ucn, d_min) / 1e-4 - 1) < 1e-6 and coating_T(40.0, 50) == 0  # added: real-world
 checks["SymPy: step R+T=1, total reflection, barrier formula"] = sym_ok
 checks["Numerov converges as h^4 on smooth step"] = abs(-num_order - 4) < 0.3
 checks["total reflection below threshold"] = abs(R_tr - 1) < 1e-8

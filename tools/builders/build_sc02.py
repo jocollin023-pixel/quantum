@@ -433,6 +433,57 @@ except ImportError:
     explore()
 ''')
 
+# >>> added: interactive laboratory
+md(r"""
+### 7.2 Interactive parameter laboratory: a biased double barrier in real units
+
+Transmission through a GaAs/AlGaAs double barrier with an applied voltage (linear potential drop). Parameters: the two barrier thicknesses, the well width, the barrier height and the voltage.
+
+**Experiments:** (1) Without voltage, make the barriers unequal. How does the peak transmission change? (2) Apply a voltage to *symmetric* barriers: the resonance shifts down, but why does its peak fall below 1? (3) Restore the peak by changing one barrier. Which one, and by how much? This is the design rule for a real diode.
+Move the sliders and predict the change *before* you release the mouse. Without `ipywidgets` the cell runs once with the default values.
+""")
+
+code(r'''
+def lab_biased_diode(left_nm=3.0, right_nm=3.0, well_nm=5.0, height_meV=300, volt=0.1):
+    c2 = 2 * 0.067 * 9.1093837e-31 * 1.602176634e-22 / 1.054571817e-34**2 * 1e-18       # 2m*/hbar^2 in 1/(meV nm^2)
+    total = left_nm + well_nm + right_nm; n = 260; h = total / n; mid = (np.arange(n) + 0.5) * h; bias = 1000 * volt
+    v = np.where((mid < left_nm) | (mid > left_nm + well_nm), height_meV, 0.0) - bias * mid / total
+    def trans(e):
+        a, b, c, d = np.ones_like(e, complex), np.zeros_like(e, complex), np.zeros_like(e, complex), np.ones_like(e, complex)
+        for vj in v:
+            q = np.sqrt(c2 * (e - vj) + 0j) + 1e-12; co, si = np.cos(q * h), np.sin(q * h)
+            a, b, c, d = co * a + si / q * c, co * b + si / q * d, -q * si * a + co * c, -q * si * b + co * d
+        k1, k2 = np.sqrt(c2 * e), np.sqrt(c2 * (e + bias))
+        return 4 * k1 * k2 / np.abs(1j * k2 * a + 1j * k1 * d + k1 * k2 * b - c) ** 2
+    e = np.linspace(0.5, 1.2 * height_meV, 900); t = trans(e); inner = np.where((t[1:-1] > t[:-2]) & (t[1:-1] > t[2:]))[0] + 1
+    if len(inner):                                                          # refine the lowest peak
+        lo, hi = e[inner[0] - 1], e[inner[0] + 1]
+        for _ in range(8):
+            g = np.linspace(lo, hi, 41); j = int(np.clip(np.argmax(trans(g)), 1, 39)); lo, hi = g[j - 1], g[j + 1]
+        e_pk = (lo + hi) / 2; t_pk = trans(np.array([e_pk]))[0]
+    fig, ax = plt.subplots(1, 2, figsize=(11, 3.9))
+    ax[0].plot(np.r_[-4, 0, mid, total, total + 4], np.r_[0, 0, v, -bias, -bias], "k"); ax[0].set(xlabel="$z$ (nm)", ylabel="$E$ (meV)", title="band edge")
+    ax[1].semilogy(e, t); ax[1].set(xlabel="energy above the emitter band edge (meV)", ylabel="$T$", ylim=(1e-8, 2))
+    if len(inner):
+        ax[0].axhline(e_pk, color="C3", lw=0.8); ax[1].plot(e_pk, t_pk, "ro")
+        print(f"lowest resonance at {e_pk:.2f} meV with peak transmission {t_pk:.3f}")
+    else:
+        print("no resonance above the emitter band edge")
+    plt.tight_layout(); plt.show()
+
+try:
+    import ipywidgets as widgets
+    widgets.interact(lab_biased_diode, left_nm=widgets.FloatSlider(value=3.0, min=1.0, max=6.0, step=0.1, continuous_update=False),
+                     right_nm=widgets.FloatSlider(value=3.0, min=1.0, max=6.0, step=0.1, continuous_update=False),
+                     well_nm=widgets.FloatSlider(value=5.0, min=2.0, max=12.0, step=0.25, continuous_update=False),
+                     height_meV=widgets.IntSlider(value=300, min=100, max=1000, step=10, continuous_update=False),
+                     volt=widgets.FloatSlider(value=0.1, min=0.0, max=0.5, step=0.01, continuous_update=False))
+except ImportError:
+    print("ipywidgets not installed: static example.")
+    lab_biased_diode()
+''')
+# <<< added: interactive laboratory
+
 md(r"""
 ## 8. Physical interpretation
 
@@ -446,6 +497,61 @@ Opaque barriers make the resonance narrower, not lower. The asymmetric case show
 falls below the conduction-band edge. The resulting negative differential resistance needs no inelastic process: it is pure coherent tunneling. Real devices add scattering, charge build-up in the well
 and temperature, which reduce the peak-to-valley ratio from the ideal value found here.
 """)
+
+# >>> added: real-world problem
+md(r"""
+### 8.1 Real-world problem: the current of a resonant-tunnelling diode, in amperes
+
+**Problem.** A circuit designer needs numbers: at which voltage does an Al$_{0.3}$Ga$_{0.7}$As/GaAs diode (barriers 3 nm, well 5 nm) reach its peak current, how large is the current density, and does the negative differential resistance survive at room temperature?
+
+**Method.** §5.5 used dimensionless units at $T=0$. Here we use SI units and a finite temperature (Tsu–Esaki formula):
+$$J(U)=\frac{e\,m^*k_BT}{2\pi^2\hbar^3}\int_0^\infty T(E,U)\,\ln\!\frac{1+e^{(E_F-E)/k_BT}}{1+e^{(E_F-E-eU)/k_BT}}\,dE ,$$
+with $m^*=0.067\,m_e$, barrier height 0.25 eV and $E_F=50$ meV in the contacts (kept fixed for both temperatures). The voltage drops linearly across the structure. The model is fully coherent: it contains no phonons, no space charge and no resistance of the contacts.
+""")
+
+code(r'''
+from scipy import constants as SI
+
+m_dev, V_dev, EF_dev = 0.067 * SI.m_e, 0.25, 0.050                          # kg, eV, eV
+c2_dev = 2 * m_dev * SI.e / SI.hbar**2 * 1e-18                              # 1/(eV nm^2)
+b_dev, w_dev, n_dev = 3.0, 5.0, 220
+h_dev = (2 * b_dev + w_dev) / n_dev; z_dev = (np.arange(n_dev) + 0.5) * h_dev
+E_dev = np.linspace(1e-4, 0.45, 2400)                                       # eV; the resonance is a few meV wide
+
+def T_biased(U):
+    v = np.where((z_dev < b_dev) | (z_dev > b_dev + w_dev), V_dev, 0.0) - U * z_dev / (2 * b_dev + w_dev)
+    a, b, c, d = (np.ones_like(E_dev, complex), np.zeros_like(E_dev, complex), np.zeros_like(E_dev, complex), np.ones_like(E_dev, complex))
+    for vj in v:
+        q = np.sqrt(c2_dev * (E_dev - vj) + 0j) + 1e-12; co, si = np.cos(q * h_dev), np.sin(q * h_dev)
+        a, b, c, d = co * a + si / q * c, co * b + si / q * d, -q * si * a + co * c, -q * si * b + co * d
+    k1, k2 = np.sqrt(c2_dev * E_dev), np.sqrt(c2_dev * (E_dev + U))
+    return 4 * k1 * k2 / np.abs(1j * k2 * a + 1j * k1 * d + k1 * k2 * b - c) ** 2
+
+def tsu_esaki(TE, U, temp):
+    kT = SI.k * temp / SI.e                                                 # eV
+    supply = np.logaddexp(0, (EF_dev - E_dev) / kT) - np.logaddexp(0, (EF_dev - E_dev - U) / kT)
+    return SI.e * m_dev * (kT * SI.e) / (2 * np.pi**2 * SI.hbar**3) * np.trapezoid(TE * supply, E_dev * SI.e) * 1e-4      # A/cm^2
+
+U_dev = np.linspace(0, 0.36, 61)
+TE_all = [T_biased(U) for U in U_dev]
+E_res0 = E_dev[np.argmax(np.where(E_dev < 0.15, TE_all[0], 0))]
+print(f"resonance without voltage: {E_res0 * 1e3:.1f} meV; simple estimate of the peak voltage 2 E_r/e = {2 * E_res0:.3f} V")
+rtd_out = {}
+plt.figure(figsize=(7.5, 3.8))
+for temp in (77, 300):
+    J_dev = np.array([tsu_esaki(TE, U, temp) for TE, U in zip(TE_all, U_dev)])
+    i_pk = next(i for i in range(1, len(J_dev) - 1) if J_dev[i] > J_dev[i - 1] and J_dev[i] > J_dev[i + 1]); i_val = i_pk + np.argmin(J_dev[i_pk:])
+    rtd_out[temp] = (U_dev[i_pk], J_dev[i_pk], J_dev[i_pk] / J_dev[i_val])
+    plt.plot(U_dev, J_dev / 1e3, label=f"{temp} K")
+    print(f"{temp:3d} K: peak at {U_dev[i_pk]:.3f} V, J = {J_dev[i_pk] / 1e3:.1f} kA/cm^2, peak-to-valley ratio {rtd_out[temp][2]:.1f}; a 1 um^2 device carries {J_dev[i_pk] * 1e-8 * 1e3:.2f} mA")
+plt.xlabel("voltage across the structure (V)"); plt.ylabel("current density (kA/cm$^2$)"); plt.legend(); plt.tight_layout(); plt.show()
+''')
+
+md(r"""
+**Conclusion.** The coherent model predicts a peak near 0.12 V with a current density of order $2\times10^5$ A/cm$^2$, that is, about 2 mA for a 1 µm$^2$ device. The peak lies below the estimate $2E_r/e=0.164$ V because the current is already largest when the resonance passes through the occupied states, before it reaches the band edge. Negative differential resistance survives at 300 K, but the peak-to-valley ratio falls from 11 to 4.4, since
+hot electrons flow above the resonance. Treat the peak voltage as a *minimum*: in a real diode, part of the voltage drops across the contacts and depletion layers. The valley current is also underestimated, because scattering by phonons and rough interfaces opens additional paths. Measured ratios are therefore usually lower than the coherent prediction.
+""")
+# <<< added: real-world problem
 
 md(r"""
 ## 9. Exercises
@@ -505,6 +611,7 @@ md(r"""
 """)
 
 self_test_cell(B, r'''
+checks["real problem: RTD in SI units (peak below 2E_r/e, NDR at 77 K and 300 K, weaker at 300 K)"] = 0.7 * 2 * E_res0 < rtd_out[77][0] <= 2 * E_res0 * 1.1 and rtd_out[77][2] > rtd_out[300][2] > 1  # added: real-world
 checks["SymPy: Lorentzian phase integral 2 pi, T_max formula"] = sym_ok
 checks["S unitary (symmetric, asymmetric, biased)"] = unit_dev < 1e-11 and unit_dev_a < 1e-11 and unit_dev_b < 1e-11
 checks["S symmetric (reciprocity)"] = sym_dev < 1e-11
