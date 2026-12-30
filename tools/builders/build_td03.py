@@ -563,6 +563,58 @@ except ImportError:
     explore()
 ''')
 
+# >>> added: interactive laboratory
+md(r"""
+### 7.5 Interactive parameter laboratory: tunnelling through an adjustable barrier
+
+Stationary scattering from a barrier in electron-volt and nanometre units, computed with the sliced transfer matrix. Parameters: energy, barrier height, width, shape and an applied voltage that tilts the barrier.
+
+**Experiments:** (1) Increase the width by 0.1 nm: by what factor does $T$ fall? (2) Compare rectangular and parabolic barriers with the same height and width. (3) Find an energy above the barrier with $T=1$. Why is there none for the parabolic shape?
+Move the sliders and predict the change *before* you release the mouse. Without `ipywidgets` the cell runs once with the default values.
+""")
+
+code(r'''
+from scipy import constants as SI
+
+def T_sliced(E, V, dz_nm, V_right=0.0):
+    """Transmission through slices with potential V (eV) and thickness dz_nm; E in eV; free space before (V=0) and after (V_right)."""
+    c2 = 2 * SI.m_e * SI.e / SI.hbar**2 * 1e-18                         # 2m/hbar^2 in 1/(eV nm^2)
+    k = np.sqrt(c2 * (E - np.concatenate(([0.0], V, [V_right]))) + 0j) + 1e-14
+    M = np.eye(2, dtype=complex)
+    for j in range(len(k) - 1):
+        ratio = k[j + 1] / k[j]
+        D = 0.5 * np.array([[1 + ratio, 1 - ratio], [1 - ratio, 1 + ratio]])
+        if j + 1 < len(k) - 1:
+            ph = 1j * k[j + 1] * dz_nm; D = D @ np.diag([np.exp(-ph), np.exp(ph)])
+        M = M @ D
+    return float(k[-1].real / k[0].real / abs(M[0, 0]) ** 2)
+
+def lab_barrier(E=1.0, V0=2.0, width_nm=0.6, shape="rectangular", bias=0.0):
+    ns = 80; z = (np.arange(ns) + 0.5) / ns
+    prof = {"rectangular": np.ones(ns), "parabolic": 4 * z * (1 - z), "Gaussian": np.exp(-((z - 0.5) / 0.2) ** 2)}[shape]
+    V = V0 * prof - bias * z
+    Es = np.linspace(0.02, max(3 * V0, 1.2 * E), 120)
+    Ts = np.array([T_sliced(e, V, width_nm / ns, -bias) for e in Es]); T0 = T_sliced(E, V, width_nm / ns, -bias)
+    fig, ax = plt.subplots(1, 2, figsize=(11, 3.8))
+    ax[0].plot(z * width_nm, V, "k"); ax[0].fill_between(z * width_nm, np.minimum(V, 0), V, alpha=0.2); ax[0].axhline(E, color="r", label=f"$E={E:g}$ eV")
+    ax[0].set(xlabel="$z$ (nm)", ylabel="$V$ (eV)", title=f"{shape} barrier"); ax[0].legend(fontsize=8)
+    ax[1].semilogy(Es, np.maximum(Ts, 1e-30)); ax[1].plot(E, T0, "ro"); ax[1].axvline(V0, color="gray", ls=":")
+    ax[1].set(xlabel="$E$ (eV)", ylabel="$T$", title=f"$T(E)={T0:.3e}$", ylim=(max(Ts.min(), 1e-15) / 2, 2))
+    plt.tight_layout(); plt.show()
+
+try:
+    import ipywidgets as widgets
+    widgets.interact(lab_barrier, E=widgets.FloatSlider(value=1, min=0.05, max=10, step=0.05, continuous_update=False),
+                     V0=widgets.FloatSlider(value=2, min=0.2, max=10, step=0.1, continuous_update=False),
+                     width_nm=widgets.FloatSlider(value=0.6, min=0.1, max=3, step=0.05, continuous_update=False),
+                     shape=["rectangular", "parabolic", "Gaussian"],
+                     bias=widgets.FloatSlider(value=0, min=0, max=2, step=0.05, continuous_update=False))
+except ImportError:
+    print("ipywidgets not installed: static example.")
+    lab_barrier()
+''')
+# <<< added: interactive laboratory
+
 md(r"""
 ## 8. Physical interpretation
 
@@ -579,6 +631,46 @@ simulation adds *when* and *where* the probability goes. This information become
 **Numerical trust.** The verification chain used here (analytic formula, matching system, independent ODE integration, two different
 propagators, exact relations between packet and stationary results) is the template for scattering calculations in Modules 2 and 6.
 """)
+
+# >>> added: real-world problem
+md(r"""
+### 8.1 Real-world problem: why a scanning tunnelling microscope sees atoms
+
+**Problem.** In a scanning tunnelling microscope (Binnig, Rohrer et al., 1982) electrons tunnel between a sharp tip and a metal surface through about 0.5 nm of vacuum. The surface of a close-packed metal is corrugated by only about 0.01 nm (0.1 Å). (a) By how much does the current change when the gap grows by
+1 Å? (b) How precisely must the current be measured to resolve the corrugation? (c) An atom that sticks out by 2.5 Å: which share of the current does it carry if it sits next to nine atoms in the lower layer?
+
+**Model.** The current is proportional to $T(E_F)$. The barrier is rectangular with height $E_F+\phi$, $\phi=4.5$ eV (a typical metal work function) and $E_F=5$ eV. For thick barriers $T\propto e^{-2\kappa d}$, with $\kappa=\sqrt{2m\phi}/\hbar$. We use both the closed formula of §4 and the sliced transfer matrix.
+We also repeat the calculation with a bias of 1 V.
+""")
+
+code(r'''
+phi_stm, EF_stm = 4.5, 5.0
+kappa_stm = np.sqrt(2 * SI.m_e * phi_stm * SI.e) / SI.hbar * 1e-10            # 1/Angstrom
+
+def T_vac(d_A, bias=0.0, ns=200):
+    """Transmission at E_F through a vacuum gap of d_A Angstrom (bias in V tilts the barrier)."""
+    zz = (np.arange(ns) + 0.5) / ns
+    return T_sliced(EF_stm, EF_stm + phi_stm - bias * zz, d_A / 10 / ns, -bias)
+
+def T_rect_exact(d_A):
+    q = np.sqrt(2 * SI.m_e * phi_stm * SI.e) / SI.hbar * d_A * 1e-10
+    Vb = EF_stm + phi_stm
+    return 1 / (1 + Vb**2 * np.sinh(q) ** 2 / (4 * EF_stm * phi_stm))
+
+stm_dev = max(abs(T_vac(dd) / T_rect_exact(dd) - 1) for dd in (3, 5, 7))
+f_1A, f_01A, f_atom = T_vac(5) / T_vac(6), T_vac(5) / T_vac(5.1), T_vac(5) / T_vac(7.5)
+print(f"kappa = {kappa_stm:.3f} 1/A; T(5 A) = {T_vac(5):.2e}; sliced vs closed formula: {stm_dev:.1e}")
+print(f"(a) 1 A closer: current x {f_1A:.2f}   (exp(2 kappa) = {np.exp(2 * kappa_stm):.2f}); with 1 V bias: x {T_vac(5, 1.0) / T_vac(6, 1.0):.2f}")
+print(f"(b) corrugation of 0.1 A changes the current by {100 * (f_01A - 1):.0f} %")
+share_atom = f_atom / (f_atom + 9)
+print(f"(c) an atom 2.5 A closer carries {f_atom:.0f} times the current of a lower one: {100 * share_atom:.0f} % of the total against nine others")
+''')
+
+md(r"""
+**Conclusion.** Every ångström changes the current by almost a factor of nine, so a corrugation of 0.1 Å gives a 24 % signal, which is easy to measure. The same exponential produces the *lateral* resolution: the foremost atom of the tip carries almost all of the current, so even a rough tip ends in an "atomically sharp" one. The price is
+mechanical: to keep the image stable, the gap must not vibrate by more than about 0.01 Å. This is why STMs hang on springs. A bias of 1 V lowers the mean barrier and weakens the distance dependence slightly.
+""")
+# <<< added: real-world problem
 
 md(r"""
 ## 9. Exercises
@@ -639,6 +731,7 @@ md(r"""
 """)
 
 self_test_cell(B, r'''
+checks["real problem: STM current changes ~9x per Angstrom (slices = closed formula)"] = stm_dev < 1e-6 and 8 < f_1A < 10 and 0.2 < f_01A - 1 < 0.3 and share_atom > 0.9  # added: real-world
 checks["rectangular T: formula = matching system, R + T = 1"] = match_dev < 1e-12 and flux_dev < 1e-12
 checks["sech^2 T: Landau-Lifshitz formula = ODE integration"] = ode_dev < 1e-9
 checks["split-operator: norm conserved"] = np.max(np.abs(norm_split - 1)) < 1e-10

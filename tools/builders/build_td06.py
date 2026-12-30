@@ -417,6 +417,50 @@ except ImportError:
     explore()
 ''')
 
+# >>> added: interactive laboratory
+md(r"""
+### 7.4 Interactive parameter laboratory: driving a qubit
+
+A two-level system $H=\frac{\omega_0}2\sigma_z+\Omega\cos(\omega_0t+\Delta t)\,\sigma_x$ started in the lower state. The exact evolution is compared with the rotating-wave approximation (RWA). Parameters: drive strength $\Omega/\omega_0$, detuning $\Delta/\Omega$, pulse length and drive phase.
+
+**Experiments:** (1) Raise $\Omega/\omega_0$ until the RWA curve misses the exact one by 10 %. (2) What limits the maximal excitation when $\Delta=\Omega$? (3) For a strong drive, does the drive phase matter? Should it in the RWA?
+Move the sliders and predict the change *before* you release the mouse. Without `ipywidgets` the cell runs once with the default values.
+""")
+
+code(r'''
+def drive_exact(ratio, delta, periods, phase=0.0, per_cycle=60):
+    """Excited-state population; time in Rabi periods; omega0 = 1, Omega = ratio, detuning = delta*ratio. Midpoint propagator."""
+    T = periods * 2 * np.pi / ratio; wd = 1 + delta * ratio
+    n = int(np.ceil(T / (2 * np.pi) * per_cycle * max(1, wd))); dt = T / n
+    a, b = 0j, 1 + 0j; P = np.empty(n + 1); P[0] = 0
+    f = ratio * np.cos(wd * (np.arange(n) + 0.5) * dt + phase)
+    nrm = np.sqrt(0.25 + f**2); c, s = np.cos(nrm * dt), np.sin(nrm * dt) / nrm
+    for j in range(n):
+        a, b = (c[j] - 0.5j * s[j]) * a - 1j * f[j] * s[j] * b, (c[j] + 0.5j * s[j]) * b - 1j * f[j] * s[j] * a
+        P[j + 1] = abs(a) ** 2
+    return np.linspace(0, periods, n + 1), P
+
+def lab_driven_qubit(ratio=0.1, delta=0.0, periods=2.0, phase=0.0):
+    t, P = drive_exact(ratio, delta, periods, phase)
+    W = np.sqrt(1 + delta**2); rwa = np.sin(np.pi * W * t) ** 2 / W**2
+    fig, ax = plt.subplots(figsize=(9, 3.6))
+    ax.plot(t, P, lw=1.2, label="exact"); ax.plot(t, rwa, "k--", lw=1, label="RWA (Rabi formula)")
+    ax.set(xlabel="time (Rabi periods $2\\pi/\\Omega$)", ylabel="$P_e$", ylim=(-0.02, 1.05), title=f"$\\Omega/\\omega_0={ratio:.3g}$, $\\Delta/\\Omega={delta:g}$"); ax.legend(fontsize=8)
+    plt.tight_layout(); plt.show()
+    print(f"largest deviation from the RWA: {np.abs(P - rwa).max():.3f}; maximal excitation {P.max():.3f} (RWA {1 / W**2:.3f})")
+
+try:
+    import ipywidgets as widgets
+    widgets.interact(lab_driven_qubit, ratio=widgets.FloatLogSlider(value=0.1, base=10, min=-2, max=0, step=0.05, continuous_update=False),
+                     delta=widgets.FloatSlider(value=0, min=-3, max=3, step=0.05, continuous_update=False),
+                     periods=widgets.FloatSlider(value=2, min=0.5, max=5, step=0.25, continuous_update=False),
+                     phase=widgets.FloatSlider(value=0, min=0, max=6.28, step=0.1, continuous_update=False))
+except ImportError:
+    print("ipywidgets not installed: static example.")
+    lab_driven_qubit()
+''')
+# <<< added: interactive laboratory
+
 md(r"""
 ## 8. Physical interpretation
 
@@ -429,6 +473,53 @@ Rabi oscillations are the beating between the two dressed states. The counter-ro
 **Integrators for quantum dynamics.** Respecting the structure (unitarity) of the problem matters more than formal order. Magnus integrators are the standard in
 quantum control, where gate fidelities of $1-10^{-4}$ must be predicted reliably.
 """)
+
+# >>> added: real-world problem
+md(r"""
+### 8.1 Real-world problem: a $\pi$ pulse that forgives errors
+
+**Problem.** A 5 GHz superconducting qubit is flipped by a 20 ns microwave $\pi$ pulse, so $\Omega/2\pi=25$ MHz. (a) How large is the error of the rotating-wave approximation? (b) The pulse amplitude drifts by a few per cent: which range of amplitudes keeps the flip probability above 99 %? (c) Can a smarter pulse sequence
+widen this range?
+
+**Method.** (a) Integrate the full laboratory-frame Hamiltonian. (b) In the RWA an amplitude error $\epsilon$ gives $P=\cos^2(\pi\epsilon/2)$. (c) Replace the pulse by Levitt and Freeman's (1979) composite pulse from NMR, $90^\circ_x\,180^\circ_y\,90^\circ_x$, and compute the product of the three rotations. Its error is of *fourth* order in $\epsilon$.
+""")
+
+code(r'''
+from scipy.optimize import brentq
+
+f_q, t_pi = 5.0e9, 20e-9
+ratio_q = 1 / (2 * t_pi) / f_q                                     # Omega/omega_0
+t_lab, P_lab = drive_exact(ratio_q, 0.0, 0.5, per_cycle=200)
+rwa_error = 1 - P_lab[-1]
+print(f"(a) Omega/omega_0 = {ratio_q:.4f}; pi pulse in the laboratory frame: P = {P_lab[-1]:.6f}, error {rwa_error:.1e}")
+
+def rotation(theta, axis):
+    s_ax = {"x": np.array([[0, 1], [1, 0]]), "y": np.array([[0, -1j], [1j, 0]])}[axis]
+    return np.cos(theta / 2) * np.eye(2) - 1j * np.sin(theta / 2) * s_ax
+
+def flip_probability(eps, sequence):
+    """Flip probability if every rotation angle is wrong by the factor 1 + eps (pulses applied left to right)."""
+    U = np.eye(2)
+    for deg, axis in sequence:
+        U = rotation(np.radians(deg) * (1 + eps), axis) @ U
+    return abs(U[1, 0]) ** 2
+
+seq_simple, seq_levitt = [(180, "x")], [(90, "x"), (180, "y"), (90, "x")]
+print("(b,c) amplitude error    simple pi pulse    composite 90x-180y-90x")
+for ep in (0.0, 0.02, 0.05, 0.10, 0.20):
+    print(f"        {100 * ep:4.0f} %            {flip_probability(ep, seq_simple):.6f}           {flip_probability(ep, seq_levitt):.6f}")
+tol_simple = brentq(lambda ep: flip_probability(ep, seq_simple) - 0.99, 1e-3, 0.5)
+tol_levitt = brentq(lambda ep: flip_probability(ep, seq_levitt) - 0.99, 1e-3, 0.45)
+order_err = [np.log2((1 - flip_probability(0.1, q_seq)) / (1 - flip_probability(0.05, q_seq))) for q_seq in (seq_simple, seq_levitt)]
+print(f"P > 99 % for amplitude errors up to {100 * tol_simple:.1f} % (simple) and {100 * tol_levitt:.1f} % (composite)")
+print(f"order of the error in eps: {order_err[0]:.2f} and {order_err[1]:.2f}")
+''')
+
+md(r"""
+**Conclusion.** For $\Omega/\omega_0=0.5$ % the counter-rotating term hardly matters, so designing pulses in the rotating frame is safe. A simple $\pi$ pulse tolerates an amplitude error of about 6 %. The composite pulse tolerates three times more, because the errors of the outer pulses cancel to leading order. It costs twice the time, during which the qubit
+also relaxes (ADV-07). Composite pulses were invented to cope with inhomogeneous fields in NMR magnets, and are now a standard tool in quantum computing.
+""")
+# <<< added: real-world problem
 
 md(r"""
 ## 9. Exercises
@@ -488,6 +579,7 @@ md(r"""
 """)
 
 self_test_cell(B, r'''
+checks["real problem: composite pi pulse (error order 2 -> 4, wider tolerance)"] = rwa_error < 1e-3 and abs(order_err[0] - 2) < 0.1 and abs(order_err[1] - 4) < 0.15 and tol_levitt > 2.5 * tol_simple  # added: real-world
 checks["SymPy: Rabi amplitudes solve the RWA equations"] = res1 == 0 and res2 == 0 and norm == 1
 checks["midpoint order 2"] = abs(order_mid - 2) < 0.1
 checks["Magnus order 4"] = abs(order_m4 - 4) < 0.2

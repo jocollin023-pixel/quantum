@@ -493,6 +493,47 @@ except ImportError:
     explore()
 ''')
 
+# >>> added: interactive laboratory
+md(r"""
+### 7.5 Interactive parameter laboratory: coherent, squeezed and kicked states
+
+A Gaussian packet in a harmonic trap ($\hbar=m=1$) with initial displacement, momentum kick, width ratio $r=\sigma/\sigma_\text{ground}$ and trap frequency. The packet stays Gaussian, so its motion is given in closed form. The panels show the density over two periods and the uncertainties.
+
+**Experiments:** (1) Set $r=1$ and vary the displacement: does the shape ever change? (2) Set $r=0.5$: at what frequency does the width oscillate? (3) Is $\sigma_x\sigma_p=\frac12$ at all times for $r\ne1$?
+Move the sliders and predict the change *before* you release the mouse. Without `ipywidgets` the cell runs once with the default values.
+""")
+
+code(r'''
+def lab_trap_packet(x0=2.0, p0=0.0, r=1.0, omega=1.0):
+    t = np.linspace(0, 4 * np.pi / omega, 300)
+    s0 = r / np.sqrt(2 * omega); sp0 = 1 / (2 * s0)
+    c, s = np.cos(omega * t), np.sin(omega * t)
+    xc = x0 * c + p0 / omega * s
+    sx = np.sqrt((s0 * c) ** 2 + (sp0 / omega * s) ** 2); spt = np.sqrt((sp0 * c) ** 2 + (omega * s0 * s) ** 2)
+    xm = np.abs(xc).max() + 4 * sx.max(); x = np.linspace(-xm, xm, 400)
+    dens = np.exp(-(x[:, None] - xc) ** 2 / (2 * sx**2)) / np.sqrt(2 * np.pi * sx**2)
+    fig, ax = plt.subplots(1, 2, figsize=(11, 3.8))
+    im = ax[0].pcolormesh(t * omega / (2 * np.pi), x, dens, shading="auto", cmap="viridis"); ax[0].plot(t * omega / (2 * np.pi), xc, "w--", lw=0.8)
+    ax[0].set(xlabel="$t/T$", ylabel="$x$", title="$|\\psi(x,t)|^2$ (dashed: classical orbit)"); fig.colorbar(im, ax=ax[0])
+    ax[1].plot(t * omega / (2 * np.pi), sx, label="$\\sigma_x$"); ax[1].plot(t * omega / (2 * np.pi), spt, label="$\\sigma_p$")
+    ax[1].plot(t * omega / (2 * np.pi), sx * spt, "k", label="$\\sigma_x\\sigma_p$"); ax[1].axhline(0.5, color="gray", ls=":")
+    ax[1].set(xlabel="$t/T$", title="uncertainties", ylim=(0, None)); ax[1].legend(fontsize=8)
+    plt.tight_layout(); plt.show()
+    E = 0.5 * p0**2 + 0.5 * omega**2 * x0**2 + omega / 4 * (r**2 + 1 / r**2)
+    print(f"mean energy {E:.3f} = {E / omega:.2f} hbar omega; mean excitation number {E / omega - 0.5:.3f}")
+
+try:
+    import ipywidgets as widgets
+    widgets.interact(lab_trap_packet, x0=widgets.FloatSlider(value=2, min=-5, max=5, step=0.1, continuous_update=False),
+                     p0=widgets.FloatSlider(value=0, min=-5, max=5, step=0.1, continuous_update=False),
+                     r=widgets.FloatSlider(value=1, min=0.3, max=3, step=0.05, continuous_update=False),
+                     omega=widgets.FloatSlider(value=1, min=0.3, max=3, step=0.1, continuous_update=False))
+except ImportError:
+    print("ipywidgets not installed: static example.")
+    lab_trap_packet()
+''')
+# <<< added: interactive laboratory
+
 md(r"""
 ## 8. Physical interpretation
 
@@ -510,6 +551,56 @@ equally spaced, packets dephase and revive (QM-07, Level-3 challenge), and the c
 **Numerics as physics.** The split-operator method, applied to a quadratic Hamiltonian, *is* a classical symplectic integrator for the centroid. This
 explains its excellent long-time behaviour (no norm or amplitude drift, only a phase error) and generalizes to the "geometric integration" viewpoint.
 """)
+
+# >>> added: real-world problem
+md(r"""
+### 8.1 Real-world problem: moving a trapped ion without heating it
+
+**Problem.** Quantum computers based on trapped ions shuttle ions by moving the electrodes' potential minimum. A $^{40}$Ca$^+$ ion sits in the ground state of a trap with $\omega=2\pi\times1$ MHz. The minimum must move by $d=100$ nm. (a) How many vibrational quanta does a *sudden* move create?
+(b) How long must a move at constant speed take to leave the ion cold? (c) How strong is the stray electric field that excites one quantum if it is switched on suddenly?
+
+**Theory.** A moving minimum $x_0(t)$ creates a coherent state with $|\alpha|^2=\frac{m\omega}{2\hbar}\big|\int\dot x_0e^{i\omega t}dt\big|^2$. A sudden move gives $\bar n=(d/2x_z)^2$ with $x_z=\sqrt{\hbar/2m\omega}$. A linear ramp of duration $\tau$ gives $\bar n=(d/2x_z)^2\,\text{sinc}^2(\omega\tau/2)$,
+which vanishes when $\tau$ is a multiple of the trap period. We test this with split-operator propagation. A field $E$ shifts the minimum by $eE/m\omega^2$.
+""")
+
+code(r'''
+from scipy import constants as SI
+
+m_Ca, w_ion = 39.9626 * SI.atomic_mass, 2 * np.pi * 1e6
+x_zpf = np.sqrt(SI.hbar / (2 * m_Ca * w_ion))
+d_move = 100e-9
+n_sudden = (d_move / (2 * x_zpf)) ** 2
+
+def shuttle(tau_periods, steps_per_period=400):
+    """Mean phonon number after moving the trap by d_move in tau (in trap periods); split-operator, oscillator units."""
+    a_ho = np.sqrt(SI.hbar / (m_Ca * w_ion)); d = d_move / a_ho
+    n = 256; x = np.linspace(-10, 10 + d, n, endpoint=False); dx = x[1] - x[0]; k = 2 * np.pi * np.fft.fftfreq(n, dx)
+    psi = np.pi**-0.25 * np.exp(-x**2 / 2) + 0j
+    tau = 2 * np.pi * tau_periods; steps = int(np.ceil(steps_per_period * tau_periods))
+    if steps:
+        dt = tau / steps; kin = np.exp(-0.5j * dt * k**2)
+        for j in range(steps):
+            half = np.exp(-0.25j * dt * (x - d * (j + 0.5) / steps) ** 2)
+            psi = half * np.fft.ifft(kin * np.fft.fft(half * psi))
+    ek = 0.5 * np.sum(k**2 * np.abs(np.fft.fft(psi)) ** 2) / np.sum(np.abs(np.fft.fft(psi)) ** 2)
+    return ek + 0.5 * np.sum((x - d) ** 2 * np.abs(psi) ** 2) * dx - 0.5
+
+print(f"zero-point width x_z = {x_zpf * 1e9:.1f} nm; (a) sudden move of 100 nm: n = {n_sudden:.1f} quanta")
+print("(b) tau (periods)   split-operator    theory")
+ion_dev = 0.0
+for tau_p in (0, 0.25, 0.5, 1, 1.5, 2, 2.5, 3):
+    n_num, n_th = shuttle(tau_p), n_sudden * np.sinc(tau_p) ** 2      # np.sinc(x) = sin(pi x)/(pi x)
+    ion_dev = max(ion_dev, abs(n_num - n_th))
+    print(f"      {tau_p:5.2f}      {n_num:12.4f}   {n_th:10.4f}")
+E_one = 2 * x_zpf * m_Ca * w_ion**2 / SI.e
+print(f"(c) a sudden field of only {E_one:.2f} V/m creates one quantum on average")
+''')
+
+md(r"""
+**Conclusion.** A sudden move creates about 20 quanta, and a ramp lasting one and a half periods still leaves almost one. A ramp of exactly one trap period (1 µs) leaves the ion in its ground state, because the kicks at the start and the end of the motion cancel. "Fast but cold" ion transport uses exactly this interference (Bowler et al., 2012; Walther et al., 2012). The price is sensitivity:
+the duration must match the trap frequency, so experiments use smoother ramps that are more tolerant. A field below 1 V/m already excites one quantum, which explains the effort put into shielding ion traps.
+""")
+# <<< added: real-world problem
 
 md(r"""
 ## 9. Exercises
@@ -570,6 +661,7 @@ md(r"""
 """)
 
 self_test_cell(B, r'''
+checks["real problem: ion shuttling, phonon number = sinc^2 law, zero after one period"] = ion_dev < 2e-2 and shuttle(1) < 1e-3 and abs(n_sudden - 19.8) < 0.2  # added: real-world
 checks["Hermite basis orthonormal on grid"] = ortho_err < 1e-12
 checks["coherent coefficients = Poisson amplitudes"] = coh_coef_err < 1e-12
 checks["squeezed coefficients = analytic (even only)"] = sq_coef_err < 1e-12

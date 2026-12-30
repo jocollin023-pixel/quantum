@@ -41,7 +41,7 @@ def collisions(path):
             if hit: bad.setdefault(path, set()).update(hit)
             added = False
         else:
-            names |= n - {"_"}; imps.update(im)
+            names |= n - {"_", "fig", "ax"}; imps.update(im)
     return sorted(bad.get(path, []))
 
 

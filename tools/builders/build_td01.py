@@ -583,6 +583,49 @@ except ImportError:
     explore()
 ''')
 
+# >>> added: interactive laboratory
+md(r"""
+### 7.5 Interactive parameter laboratory: spreading, momentum and the box
+
+A free Gaussian packet ($\hbar=1$) propagated with the FFT in a periodic box, compared with the exact solution on the infinite line. Parameters: initial width $\sigma_0$, mean momentum $k_0$, mass, time and box length.
+
+**Experiments:** (1) Halve $\sigma_0$: does the packet end up narrower or wider at $t=10$? (2) Shrink the box until the packet wraps around. At which time does the error appear? (3) Find the mass for which the width doubles at $t=10$.
+Move the sliders and predict the change *before* you release the mouse. Without `ipywidgets` the cell runs once with the default values.
+""")
+
+code(r'''
+def lab_free_packet(sigma0=1.0, k0=2.0, mass=1.0, t=10.0, box=120.0):
+    n = 2048
+    dx = box / n; x = (np.arange(n) - n // 2) * dx
+    k = 2 * np.pi * np.fft.fftfreq(n, dx)
+    psi0 = (2 * np.pi * sigma0**2) ** -0.25 * np.exp(-x**2 / (4 * sigma0**2) + 1j * k0 * x)
+    psi = np.fft.ifft(np.exp(-0.5j * k**2 * t / mass) * np.fft.fft(psi0))
+    s_t = sigma0 * np.sqrt(1 + (t / (2 * mass * sigma0**2)) ** 2); xc = k0 * t / mass
+    exact = np.exp(-(x - xc) ** 2 / (2 * s_t**2)) / np.sqrt(2 * np.pi * s_t**2)
+    fig, ax = plt.subplots(1, 2, figsize=(11, 3.8))
+    ax[0].plot(x, np.abs(psi0) ** 2, color="gray", lw=1, label="$t=0$")
+    ax[0].plot(x, np.abs(psi) ** 2, label="FFT, periodic box"); ax[0].plot(x, exact, "k--", lw=1, label="exact, infinite line")
+    ax[0].set(xlabel="$x$", ylabel="$|\\psi|^2$", title=f"$t={t:g}$"); ax[0].legend(fontsize=8)
+    ts = np.linspace(0, max(2 * t, 1), 200)
+    ax[1].plot(ts, sigma0 * np.sqrt(1 + (ts / (2 * mass * sigma0**2)) ** 2)); ax[1].plot(t, s_t, "ro")
+    ax[1].set(xlabel="$t$", ylabel="$\\sigma(t)$", title="width")
+    plt.tight_layout(); plt.show()
+    print(f"width {sigma0:g} -> {s_t:.3f}; doubling time {2 * np.sqrt(3) * mass * sigma0**2:.3g}; "
+          f"error from the periodic box {np.sum(np.abs(np.abs(psi)**2 - exact)) * dx:.1e}")
+
+try:
+    import ipywidgets as widgets
+    widgets.interact(lab_free_packet, sigma0=widgets.FloatSlider(value=1, min=0.3, max=5, step=0.1, continuous_update=False),
+                     k0=widgets.FloatSlider(value=2, min=-5, max=5, step=0.1, continuous_update=False),
+                     mass=widgets.FloatSlider(value=1, min=0.2, max=10, step=0.1, continuous_update=False),
+                     t=widgets.FloatSlider(value=10, min=0, max=40, step=0.5, continuous_update=False),
+                     box=widgets.FloatSlider(value=120, min=20, max=400, step=10, continuous_update=False))
+except ImportError:
+    print("ipywidgets not installed: static example.")
+    lab_free_packet()
+''')
+# <<< added: interactive laboratory
+
 md(r"""
 ## 8. Physical interpretation
 
@@ -598,6 +641,59 @@ information-theoretic sense. The state remains pure and could be refocused by a 
 error that grows linearly in time. Explicit Euler is never acceptable for the Schrödinger equation, and stability of explicit schemes
 requires $\Delta t\propto\Delta x^2$. These observations motivate the split-operator and Crank–Nicolson methods of TD-03.
 """)
+
+# >>> added: real-world problem
+md(r"""
+### 8.1 Real-world problem: diffraction of C$_{60}$ molecules
+
+**Problem.** In 1999 a beam of C$_{60}$ molecules ($m=720$ u, speed about 220 m/s) was sent through a grating with a period of 100 nm and detected 1.25 m behind it (Arndt et al., 1999). Where should the first diffraction maximum appear? Would it still be visible without cooling the beam,
+i.e. with a velocity spread?
+
+**Model.** Transverse motion behind the grating is *free propagation*. The transverse wave function just behind the grating is a row of nine packets, one for each coherently illuminated slit. We propagate it for the flight time $t=L/v$ with the exact FFT propagator of §5. We model each slit by a Gaussian of
+$\sigma_0=12$ nm. The expected position is $x_1=L\lambda_\text{dB}/d$, with $\lambda_\text{dB}=h/mv$. The velocity spread is included by averaging the densities over a Gaussian distribution of $v$.
+""")
+
+code(r'''
+from scipy import constants as SI
+
+m_C60, d_grating, L_flight = 720 * SI.atomic_mass, 100e-9, 1.25
+
+def c60_screen(v, n_slits=9, sigma_slit=12e-9, n=2**17, dx=2e-9):
+    """Density on the screen (FFT free propagation of the transverse wave function)."""
+    x = (np.arange(n) - n // 2) * dx
+    psi = sum(np.exp(-(x - j * d_grating) ** 2 / (4 * sigma_slit**2)) for j in range(-(n_slits // 2), n_slits // 2 + 1))
+    k = 2 * np.pi * np.fft.fftfreq(n, dx)
+    rho = np.abs(np.fft.ifft(np.exp(-0.5j * SI.hbar * k**2 * L_flight / (v * m_C60)) * np.fft.fft(psi))) ** 2
+    return x, rho / (rho.sum() * dx)
+
+lam_C60 = SI.h / (m_C60 * 220)
+x_first = L_flight * lam_C60 / d_grating
+x_scr, rho_mono = c60_screen(220.0)
+window_c60 = (x_scr > 15e-6) & (x_scr < 45e-6)
+x_peak = x_scr[window_c60][np.argmax(rho_mono[window_c60])]
+vs_c60 = 220 * (1 + 0.15 * np.linspace(-2.5, 2.5, 31))             # 15 % (rms) velocity spread
+wt_c60 = np.exp(-0.5 * np.linspace(-2.5, 2.5, 31) ** 2)
+rho_poly = sum(wv * c60_screen(vv)[1] for wv, vv in zip(wt_c60, vs_c60)) / wt_c60.sum()
+print(f"de Broglie wavelength {lam_C60 * 1e12:.2f} pm: {0.7e-9 / lam_C60:.0f} times smaller than the molecule itself (0.7 nm)")
+print(f"first maximum: h L/(m v d) = {x_first * 1e6:.2f} um; FFT propagation {x_peak * 1e6:.2f} um")
+contrast_c60 = {}
+for label_c60, rho_c60 in (("single velocity", rho_mono), ("15 % spread", rho_poly)):
+    near_min = (x_scr > 8e-6) & (x_scr < 24e-6)
+    hi_c60, lo_c60 = rho_c60[window_c60].max(), rho_c60[near_min].min()
+    contrast_c60[label_c60] = (hi_c60 - lo_c60) / (hi_c60 + lo_c60)
+    print(f"{label_c60:16s}: visibility of the first order = {contrast_c60[label_c60]:.3f}")
+fig, ax = plt.subplots(figsize=(8, 3.5))
+sel_c60 = np.abs(x_scr) < 80e-6
+ax.plot(x_scr[sel_c60] * 1e6, rho_mono[sel_c60] / 1e6, lw=0.8, label="single velocity")
+ax.plot(x_scr[sel_c60] * 1e6, rho_poly[sel_c60] / 1e6, lw=1.8, label="15 % velocity spread")
+ax.set(xlabel="position on the screen (um)", ylabel="density (1/um)", title="C$_{60}$ behind a 100 nm grating"); ax.legend(); plt.show()
+''')
+
+md(r"""
+**Conclusion.** The first maximum appears about 31 µm from the centre, although the wavelength is hundreds of times smaller than the molecule. The slits act as sources of rapidly spreading packets: 12 nm initially, tens of micrometres at the screen. A 15 % velocity spread broadens the first order and lowers it, but the fringe
+visibility stays near 0.9. That is why the original experiment worked with a thermal beam; later experiments used velocity selection for higher contrast. (We neglect the van der Waals attraction to the grating bars, which acts like a narrower slit.)
+""")
+# <<< added: real-world problem
 
 md(r"""
 ## 9. Exercises
@@ -658,6 +754,7 @@ md(r"""
 """)
 
 self_test_cell(B, r'''
+checks["real problem: C60 first diffraction order at h L/(m v d)"] = abs(x_peak / x_first - 1) < 0.02 and 0.5 < contrast_c60["15 % spread"] < contrast_c60["single velocity"]  # added: real-world
 checks["analytical solution satisfies the TDSE (SymPy)"] = residual == 0
 checks["FFT propagation = exact solution"] = fft_err < 1e-11
 checks["norm conserved (FFT)"] = norm_dev < 1e-12

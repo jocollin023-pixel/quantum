@@ -488,7 +488,81 @@ md(r"""
 This structure has a single resonance below the barrier top, about 90 meV above the band edge. Its width is a fraction of a meV, which corresponds to a lifetime
 of about 1.6 ps. Energy scales of tens of meV and picosecond lifetimes set the operating range of resonant-tunnelling devices. (A realistic calculation
 would use different effective masses in well and barrier, which changes the matching condition for $\psi'$.)
+""")
 
+# >>> added: interactive laboratory
+md(r"""
+### 7.5 Interactive parameter laboratory: tuning a resonance
+
+A double barrier in GaAs-like units (meV, nm, effective mass). Parameters: barrier height, barrier thickness, well width and effective mass. The plot shows $T(E)$ on a logarithmic scale and marks the lowest resonance with its width and lifetime.
+
+**Experiments:** (1) Add 1 nm to both barriers: how does the lifetime change? Compare with $e^{2\kappa b}$. (2) Which parameter moves the resonance without changing its width much? (3) Find a design with two resonances below the barrier top.
+Move the sliders and predict the change *before* you release the mouse. Without `ipywidgets` the cell runs once with the default values.
+""")
+
+code(r'''
+from scipy import constants as SI
+from scipy.optimize import brentq, minimize_scalar
+
+def T_double(E_meV, V0=300.0, b=2.5, w=5.0, m_eff=0.067):
+    """Exact transmission of a symmetric double barrier; E may be an array (meV); lengths in nm."""
+    c2 = 2 * m_eff * SI.m_e * SI.e * 1e-3 / SI.hbar**2 * 1e-18
+    E = np.atleast_1d(np.asarray(E_meV, dtype=float))
+    k = np.sqrt(c2 * E + 0j); q = np.sqrt(c2 * (E - V0) + 0j) + 1e-12
+    def layer(kk, L):                                                      # propagates (psi, psi') through a layer
+        return np.array([[np.cos(kk * L), np.sin(kk * L) / kk], [-kk * np.sin(kk * L), np.cos(kk * L)]])
+    mul = lambda A, B: np.einsum("ijn,jkn->ikn", A, B)
+    P = mul(layer(q, b), mul(layer(k, w), layer(q, b)))
+    t = 2j * k / (1j * k * (P[0, 0] + P[1, 1]) + k**2 * P[0, 1] - P[1, 0])
+    return np.abs(t) ** 2
+
+def lowest_resonance(V0=300.0, b=2.5, w=5.0, m_eff=0.067):
+    """Energy and FWHM (meV) of the lowest resonance below the barrier top, or None."""
+    Es = np.linspace(0.5, 0.999 * V0, 6000)
+    lt = np.log(T_double(Es, V0, b, w, m_eff))
+    pk = np.nonzero((lt[1:-1] > lt[:-2]) & (lt[1:-1] > lt[2:]))[0]
+    if len(pk) == 0:
+        return None
+    lo, hi = Es[pk[0]], Es[pk[0] + 2]
+    E0 = minimize_scalar(lambda e: -np.log(T_double(e, V0, b, w, m_eff)[0]), bounds=(lo, hi), method="bounded", options={"xatol": 1e-11}).x
+    f = lambda e: T_double(e, V0, b, w, m_eff)[0] - 0.5 * T_double(E0, V0, b, w, m_eff)[0]
+    half = []
+    for sign, limit in ((1, V0), (-1, 1e-3)):
+        step = 1e-9
+        while f(E0 + sign * step) > 0:
+            step *= 2
+            if sign * (E0 + sign * step - limit) > 0:                      # no half maximum: too broad to be a resonance
+                return None
+        half.append(brentq(f, *sorted((E0, E0 + sign * step)), xtol=1e-13))
+    return E0, half[0] - half[1]
+
+def lab_double_barrier(V0=300.0, b=2.5, w=5.0, m_eff=0.067):
+    Es = np.linspace(0.5, 1.5 * V0, 3000)
+    fig, ax = plt.subplots(1, 2, figsize=(11, 3.8), gridspec_kw={"width_ratios": [1, 2]})
+    edge = np.array([-4, 0, 0, b, b, b + w, b + w, 2 * b + w, 2 * b + w, 2 * b + w + 4]); lev = V0 * np.array([0, 0, 1, 1, 0, 0, 1, 1, 0, 0])
+    ax[0].plot(edge, lev, "k"); ax[0].set(xlabel="$z$ (nm)", ylabel="$E$ (meV)", title="structure", ylim=(-0.05 * V0, 1.5 * V0))
+    ax[1].semilogy(Es, np.maximum(T_double(Es, V0, b, w, m_eff), 1e-30)); ax[1].axvline(V0, color="gray", ls=":")
+    ax[1].set(xlabel="$E$ (meV)", ylabel="$T(E)$", ylim=(1e-10, 3))
+    res = lowest_resonance(V0, b, w, m_eff)
+    if res:
+        ax[0].axhline(res[0], color="r", lw=1); ax[1].set_title(f"$E_r={res[0]:.1f}$ meV, $\\Gamma={res[1]:.2g}$ meV, lifetime {SI.hbar / (res[1] * 1e-3 * SI.e) * 1e12:.2g} ps")
+    else:
+        ax[1].set_title("no well-defined resonance below the barrier top")
+    plt.tight_layout(); plt.show()
+
+try:
+    import ipywidgets as widgets
+    widgets.interact(lab_double_barrier, V0=widgets.FloatSlider(value=300, min=50, max=1000, step=10, continuous_update=False),
+                     b=widgets.FloatSlider(value=2.5, min=0.5, max=6, step=0.1, continuous_update=False),
+                     w=widgets.FloatSlider(value=5, min=1, max=15, step=0.1, continuous_update=False),
+                     m_eff=widgets.FloatSlider(value=0.067, min=0.02, max=0.3, step=0.001, readout_format=".3f", continuous_update=False))
+except ImportError:
+    print("ipywidgets not installed: static example.")
+    lab_double_barrier()
+''')
+# <<< added: interactive laboratory
+
+md(r"""
 ## 8. Physical interpretation
 
 **Interference makes opaque barriers transparent.** At resonance, the wave reflected from the second barrier and the wave reflected from the first interfere
@@ -500,6 +574,50 @@ predicts the other ($\Gamma\tau=\hbar$). This is the energy–time uncertainty r
 **Semiclassics.** The attempt-frequency estimate $\Gamma\approx\hbar vT_1/w_\text{eff}$ links resonance widths to single-barrier tunnelling. Its success for narrow resonances
 underlies Gamow's theory of alpha decay and the WKB treatment of quasi-bound states (AP-03).
 """)
+
+# >>> added: real-world problem
+md(r"""
+### 8.1 Real-world problem: how fast can a resonant-tunnelling oscillator be?
+
+**Problem.** Resonant-tunnelling diodes are among the fastest electronic oscillators. An electron must enter and leave the well during each cycle, so the lifetime $\tau=\hbar/\Gamma$ of the resonant state sets an intrinsic frequency limit $f\sim1/2\pi\tau$. A GaAs well ($w=5$ nm, $m^*=0.067m_e$) sits between AlGaAs barriers of 0.3 eV.
+How thin must the barriers be for an intrinsic limit above 1 THz?
+
+**Method.** Find the resonance and its width from the exact $T(E)$ for barrier thicknesses of 1.5–5 nm. Check the exponential law $\Gamma\propto e^{-2\kappa b}$, and verify one lifetime independently: a quasi-bound state must decay as $e^{-\Gamma t/\hbar}$, so $\Gamma$ must equal $-2\,\text{Im}E$ of the pole of $t(E)$. We find the pole with Newton's method
+in the complex plane.
+""")
+
+code(r'''
+from scipy.optimize import newton
+
+def t_denominator(E_c, V0, b, w, m_eff=0.067):
+    """Denominator of t(E) for complex E (meV); its zero is the resonance pole."""
+    c2 = 2 * m_eff * SI.m_e * SI.e * 1e-3 / SI.hbar**2 * 1e-18
+    k, q = np.sqrt(c2 * E_c + 0j), np.sqrt(c2 * (E_c - V0) + 0j)
+    lay = lambda kk, L: np.array([[np.cos(kk * L), np.sin(kk * L) / kk], [-kk * np.sin(kk * L), np.cos(kk * L)]])
+    P = lay(q, b) @ lay(k, w) @ lay(q, b)
+    return 1j * k * (P[0, 0] + P[1, 1]) + k**2 * P[0, 1] - P[1, 0]
+
+b_list = np.array([1.5, 2.0, 3.0, 4.0, 5.0])
+rtd = np.array([lowest_resonance(300.0, bb, 5.0) for bb in b_list])
+tau_ps = SI.hbar / (rtd[:, 1] * 1e-3 * SI.e) * 1e12
+f_THz = 1 / (2 * np.pi * tau_ps)
+print(" b (nm)   E_r (meV)   Gamma (meV)   lifetime (ps)   1/(2 pi tau) (THz)")
+for bb, (E_r, Gr), tt, ff in zip(b_list, rtd, tau_ps, f_THz):
+    print(f"{bb:6.1f}   {E_r:8.2f}   {Gr:10.4f}   {tt:12.3f}   {ff:12.3f}")
+kap_b = np.sqrt(2 * 0.067 * SI.m_e * (300 - rtd[-1, 0]) * 1e-3 * SI.e) / SI.hbar * 1e-9
+slope_b = np.log(rtd[-1, 1] / rtd[-2, 1]) / (b_list[-1] - b_list[-2])
+pole = newton(lambda z: t_denominator(z, 300.0, 4.0, 5.0), rtd[3, 0] - 0.5j * rtd[3, 1])
+print(f"slope d ln Gamma/db = {slope_b:.3f} 1/nm, expected -2 kappa = {-2 * kap_b:.3f} 1/nm")
+print(f"pole for b = 4 nm: Gamma = {-2 * pole.imag:.5f} meV vs FWHM {rtd[3, 1]:.5f} meV")
+b_1THz = brentq(lambda bb: 1e-12 * lowest_resonance(300.0, bb, 5.0)[1] * 1e-3 * SI.e / SI.h - 1, 1.2, 4.0)
+print(f"1 THz intrinsic limit reached for barriers thinner than {b_1THz:.2f} nm")
+''')
+
+md(r"""
+**Conclusion.** Each extra nanometre of barrier slows the device by a factor of about 3.4 ($e^{2\kappa\cdot1\,\text{nm}}$). An intrinsic limit above 1 THz needs barriers thinner than about 3.1 nm, or eleven atomic layers of 0.28 nm, in this material. Real terahertz diodes therefore use very thin AlAs barriers. The resonance lifetime is only the *intrinsic* limit: capacitance and series resistance
+usually reduce the speed further. The FWHM and the complex pole agree, so either can be used to design the device.
+""")
+# <<< added: real-world problem
 
 md(r"""
 ## 9. Exercises
@@ -560,6 +678,7 @@ md(r"""
 """)
 
 self_test_cell(B, r'''
+checks["real problem: RTD lifetime (FWHM = pole, d ln Gamma/db = -2 kappa within 5%)"] = abs(-2 * pole.imag / rtd[3, 1] - 1) < 0.01 and abs(slope_b / (-2 * kap_b) - 1) < 0.05 and 3 < b_1THz < 4 and f_THz[2] > 1 > f_THz[3]  # added: real-world
 checks["flux conservation |r|^2 + |t|^2 = 1"] = flux_dev < 1e-12
 checks["single-barrier limit = closed formula"] = single_dev < 1e-12
 checks["two resonances with T_peak = 1"] = len(res) == 2 and all(abs(r_["T_peak"] - 1) < 1e-8 for r_ in res)

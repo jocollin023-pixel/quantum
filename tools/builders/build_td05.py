@@ -458,6 +458,48 @@ except ImportError:
     show_time(0.25)
 ''')
 
+# >>> added: interactive laboratory
+md(r"""
+### 7.4 Interactive parameter laboratory: a sudden change of the trap
+
+A particle in the ground state of a trap with frequency $\omega_0$. At $t=0$ the frequency jumps to $\omega_1$ and the minimum moves by $d$ ($\hbar=m=1$). Left: the populations of the new levels. Right: the width and position of the packet afterwards.
+
+**Experiments:** (1) With $d=0$, why are only even levels populated? (2) Compare $\omega_1/\omega_0=2$ and $\frac12$: are the populations the same? (3) How does the mean energy depend on $d$?
+Move the sliders and predict the change *before* you release the mouse. Without `ipywidgets` the cell runs once with the default values.
+""")
+
+code(r'''
+from scipy.special import eval_hermite, gammaln
+
+def lab_quench(omega0=1.0, omega1=0.5, d=0.0, n_levels=16):
+    x = np.linspace(-14, 14, 2801) / np.sqrt(min(omega0, omega1)) + d / 2; dx = x[1] - x[0]
+    g0 = (omega0 / np.pi) ** 0.25 * np.exp(-omega0 * x**2 / 2)
+    q = np.sqrt(omega1) * (x - d); n = np.arange(n_levels)
+    phi = np.array([np.exp(0.25 * np.log(omega1 / np.pi) - 0.5 * (j * np.log(2) + gammaln(j + 1)) - q**2 / 2) * eval_hermite(j, q) for j in n])
+    P = (phi @ g0 * dx) ** 2
+    t = np.linspace(0, 4 * np.pi / omega1, 300)
+    s0 = 1 / np.sqrt(2 * omega0); sx = np.sqrt((s0 * np.cos(omega1 * t)) ** 2 + (np.sin(omega1 * t) / (2 * s0 * omega1)) ** 2)
+    xc = d - d * np.cos(omega1 * t)
+    fig, ax = plt.subplots(1, 2, figsize=(11, 3.8))
+    ax[0].bar(n, P); ax[0].set(xlabel="new level $n$", ylabel="$P_n$", title=f"captured: {P.sum():.4f}")
+    ax[1].plot(t * omega1 / (2 * np.pi), xc, label="centre"); ax[1].fill_between(t * omega1 / (2 * np.pi), xc - sx, xc + sx, alpha=0.25, label="$\\pm\\sigma_x$")
+    ax[1].set(xlabel="$t/T_1$", ylabel="$x$", title="motion after the quench"); ax[1].legend(fontsize=8)
+    plt.tight_layout(); plt.show()
+    E = omega0 / 4 + omega1**2 / (4 * omega0) + 0.5 * omega1**2 * d**2
+    print(f"mean energy after the quench: {E:.4f} ({E / omega1 - 0.5:.3f} quanta above the new ground state); P_0 = {P[0]:.4f}")
+
+try:
+    import ipywidgets as widgets
+    widgets.interact(lab_quench, omega0=widgets.FloatSlider(value=1, min=0.2, max=5, step=0.1, continuous_update=False),
+                     omega1=widgets.FloatSlider(value=0.5, min=0.2, max=5, step=0.1, continuous_update=False),
+                     d=widgets.FloatSlider(value=0, min=0, max=4, step=0.1, continuous_update=False),
+                     n_levels=widgets.IntSlider(value=16, min=4, max=60, step=2, continuous_update=False))
+except ImportError:
+    print("ipywidgets not installed: static example.")
+    lab_quench()
+''')
+# <<< added: interactive laboratory
+
 md(r"""
 ## 8. Physical interpretation
 
@@ -472,6 +514,49 @@ spectra show only approximate revivals (QM-07, TD-02). The fine structure of the
 **Squeezing.** The frequency quench is the basic mechanism of parametric squeezing. Sudden changes of a trap frequency create squeezed states of motion in ion traps and
 of light in optical parametric processes. Only even quanta are created, in pairs.
 """)
+
+# >>> added: real-world problem
+md(r"""
+### 8.1 Real-world problem: switching off an optical tweezer
+
+**Problem.** Neutral-atom quantum computers hold single $^{87}$Rb atoms in tightly focused laser beams ("optical tweezers"). The tweezers must be switched *off* during a Rydberg gate and then back on. An atom starts in the ground state of a trap with $\omega=2\pi\times100$ kHz. How long may the trap stay off if the atom must remain in the ground state
+with 90 % probability along one axis? How much energy does it gain?
+
+**Theory.** This is a double quench: $\omega\to0\to\omega$. During the off time $t$ the packet spreads freely. Its overlap with the original ground state gives $P_0(t)=1/\sqrt{1+(\omega t/2)^2}$. The spreading adds the potential energy $\Delta E=\frac14\hbar\omega(\omega t)^2$. We check both with free FFT propagation and a projection onto the trap levels.
+""")
+
+code(r'''
+from scipy import constants as SI
+
+w_tw, m_Rb87 = 2 * np.pi * 100e3, 86.909180527 * SI.atomic_mass
+x_tw = np.sqrt(SI.hbar / (2 * m_Rb87 * w_tw))
+
+def release_recapture(t_off, n=1024, X=40.0):
+    """(P0, energy gain in hbar*omega) after a free flight of t_off seconds; oscillator units, FFT."""
+    x = np.linspace(-X, X, n, endpoint=False); dx = x[1] - x[0]; k = 2 * np.pi * np.fft.fftfreq(n, dx)
+    g = np.pi**-0.25 * np.exp(-x**2 / 2)
+    psi = np.fft.ifft(np.exp(-0.5j * k**2 * w_tw * t_off) * np.fft.fft(g))
+    gain = 0.5 * np.sum(x**2 * (np.abs(psi) ** 2 - g**2)) * dx
+    return abs(np.sum(g * psi) * dx) ** 2, gain
+
+print(f"ground-state width of the atom: {x_tw * 1e9:.1f} nm")
+print(" t_off (us)    P0 (FFT)   P0 (theory)   energy gain/(hbar w)   theory")
+tw_dev = 0.0
+for t_us in (0.5, 1.0, 1.5, 2.0, 5.0):
+    u_tw = w_tw * t_us * 1e-6; p_num, g_num = release_recapture(t_us * 1e-6)
+    tw_dev = max(tw_dev, abs(p_num - 1 / np.sqrt(1 + u_tw**2 / 4)), abs(g_num - u_tw**2 / 4))
+    print(f"{t_us:8.1f}   {p_num:10.5f}   {1 / np.sqrt(1 + u_tw**2 / 4):10.5f}   {g_num:14.4f}   {u_tw**2 / 4:14.4f}")
+t90 = 2 / w_tw * np.sqrt(1 / 0.9**2 - 1)
+print(f"P0 = 0.9 is reached after t = {t90 * 1e6:.2f} us (energy gain {(w_tw * t90)**2 / 4:.3f} hbar w = {SI.hbar * w_tw * (w_tw * t90)**2 / 4 / SI.k * 1e6:.2f} uK x k_B)")
+for f_low in (100e3, 25e3):
+    print(f"trap frequency {f_low / 1e3:.0f} kHz: 90 % limit {2 / (2 * np.pi * f_low) * np.sqrt(1 / 0.81 - 1) * 1e6:.2f} us")
+''')
+
+md(r"""
+**Conclusion.** The atom survives in its ground state for about 1.5 µs. Rydberg gates take a fraction of a microsecond, so switching the tweezer off is acceptable, but repeated gates heat the atom step by step. A weaker trap allows a proportionally longer off time, because the packet is wider and spreads more slowly.
+Experimentalists therefore first lower the trap depth adiabatically and then switch it off. Read backwards, the same measurement is a thermometer: "release and recapture" experiments deduce an atom's temperature from how quickly it is lost (Tuchendler et al., 2008).
+""")
+# <<< added: real-world problem
 
 md(r"""
 ## 9. Exercises
@@ -529,6 +614,7 @@ md(r"""
 """)
 
 self_test_cell(B, r'''
+checks["real problem: tweezer release-recapture (FFT = 1/sqrt(1+(wt/2)^2), 90% at 1.54 us)"] = tw_dev < 1e-8 and abs(t90 * 1e6 - 1.54) < 0.01  # added: real-world
 checks["SymPy overlaps = closed form"] = sym_dev < 1e-14
 checks["exact sums: completeness and energy (SymPy)"] = smp.simplify(S_norm - 1) == 0 and smp.simplify(S_energy - smp.pi**2 / 2) == 0
 checks["quadrature overlaps (1e-12)"] = quad_dev < 1e-12
