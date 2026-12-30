@@ -351,6 +351,47 @@ except ImportError:
     explore()
 ''')
 
+# >>> added: interactive laboratory
+md(r"""
+### 7.2 Interactive parameter laboratory: a spin on a loop: dynamical and geometric phase
+
+A spin-½ follows a field of strength $B$ whose direction goes once around a cone with opening angle $\theta$ in the time $T$; the cone can be deformed to an ellipse-like loop, $\theta(\varphi)=\theta+\epsilon\cos2\varphi$. The Schrödinger equation is solved numerically. Parameters: $\theta$, $\epsilon$, $B$ and $T$.
+
+**Experiments:** (1) Make the loop slow: which part of the total phase grows with $T$, and which part does not? (2) At fixed $T$, lower $B$ until the spin no longer returns to its initial state. Which product controls this? (3) Deform the loop. Is the geometric phase still half of the solid angle?
+Move the sliders and predict the change *before* you release the mouse. Without `ipywidgets` the cell runs once with the default values.
+""")
+
+code(r'''
+def lab_spin_loop(theta=1.0, deform=0.0, field=5.0, duration=60.0):
+    n = int(max(1500, 12 * field * duration)); phi = 2 * np.pi * (np.arange(n) + 0.5) / n; th = theta + deform * np.cos(2 * phi); dt = duration / n
+    def ground(t, p):                                                       # lowest state of (B/2) n.sigma, smooth gauge around the loop
+        return np.array([-np.sin(t / 2), np.exp(1j * p) * np.cos(t / 2)])
+    c, s = np.cos(field * dt / 2), np.sin(field * dt / 2); a, b = ground(theta + deform, 0.0) + 0j; ov = np.empty(n)
+    nz, nm = np.cos(th), np.sin(th) * np.exp(-1j * phi); g = ground(th, phi)
+    for j in range(n):
+        a, b = (c - 1j * s * nz[j]) * a - 1j * s * nm[j] * b, -1j * s * np.conj(nm[j]) * a + (c + 1j * s * nz[j]) * b
+        ov[j] = abs(np.conj(g[0, j]) * a + np.conj(g[1, j]) * b) ** 2
+    amp = np.vdot(ground(theta + deform, 0.0), [a, b]); dyn = field * duration / 2
+    geo = np.angle(amp * np.exp(-1j * dyn)); omega = np.sum(1 - np.cos(th)) * 2 * np.pi / n
+    expect = np.angle(np.exp(1j * omega / 2))                              # sign: ground state is antiparallel to the field
+    expect = min((expect, -expect), key=lambda q: abs(np.angle(np.exp(1j * (q - geo)))))
+    fig = plt.figure(figsize=(11, 4)); ax = fig.add_subplot(121, projection="3d")
+    ax.plot(np.sin(th) * np.cos(phi), np.sin(th) * np.sin(phi), np.cos(th), "C3"); ax.set(xlim=(-1, 1), ylim=(-1, 1), zlim=(-1, 1), title="path of the field direction"); ax.set_box_aspect((1, 1, 1))
+    ax2 = fig.add_subplot(122); ax2.plot((np.arange(n) + 1) * dt, ov); ax2.set(xlabel="time", ylabel="population of the instantaneous ground state", ylim=(min(0.9, ov.min()), 1.005)); plt.tight_layout(); plt.show()
+    print(f"dynamical phase {dyn:.2f} rad; geometric phase {geo:+.4f}, half solid angle (mod 2 pi) {expect:+.4f}; return probability {abs(amp)**2:.5f}")
+
+try:
+    import ipywidgets as widgets
+    widgets.interact(lab_spin_loop, theta=widgets.FloatSlider(value=1.0, min=0.1, max=2.8, step=0.05, continuous_update=False),
+                     deform=widgets.FloatSlider(value=0.0, min=0.0, max=0.3, step=0.02, continuous_update=False),
+                     field=widgets.FloatSlider(value=5.0, min=0.5, max=10.0, step=0.25, continuous_update=False),
+                     duration=widgets.FloatSlider(value=60.0, min=5.0, max=150.0, step=5.0, continuous_update=False))
+except ImportError:
+    print("ipywidgets not installed: static example.")
+    lab_spin_loop()
+''')
+# <<< added: interactive laboratory
+
 md(r"""
 ## 8. Physical interpretation
 
@@ -363,6 +404,65 @@ calculations of polarization, Chern numbers and $\mathbb Z_2$ invariants in band
 **From phases to topology.** On a closed surface the Berry flux is quantized: here a monopole of charge $-2m$ sits at the degeneracy $\mathbf B=0$. In a crystal, the Brillouin zone is the closed surface, and the integer is the Chern number,
 which fixes the Hall conductance (ADV-04). In 1D, the Zak phase determines the bulk polarization and, via the bulk–boundary correspondence, the boundary charge.
 """)
+
+# >>> added: real-world problem
+md(r"""
+### 8.1 Real-world problem: a quantum gate made of geometry
+
+**Problem.** The control field of a qubit drifts slowly by about 1 % during a day. A phase gate based on the *dynamical* phase then makes errors. Can a gate based on the *geometric* phase avoid them, and how fast can such a gate be? Leek et al. (*Science* **318**, 1889, 2007) did this experiment with a superconducting qubit.
+
+**Method.** The effective field has the strength $\Omega/2\pi=50$ MHz and is tilted by $\theta=\arccos\tfrac34=41.4^\circ$. Its direction is moved once around the cone in a time $T$. A spin echo removes the dynamical phase: loop forwards, exchange the two states (ideal $\pi$ pulse), loop backwards. The dynamical phases cancel, and the geometric phases, which depend on the *direction* of the loop, add up. The adiabatic prediction for the relative phase is
+$$\Phi=2\,\Omega_s=4\pi(1-\cos\theta)=\pi ,$$
+that is, a $Z$ gate.
+A uniformly rotating field can be solved exactly in the co-rotating frame, so there is no time-step error.
+""")
+
+code(r'''
+sig_g = np.array([[[0, 1], [1, 0]], [[0, -1j], [1j, 0]], [[1, 0], [0, -1]]], complex)
+
+def su2_g(vec):
+    """exp(-i vec.sigma/2) for a real 3-vector."""
+    ang = np.linalg.norm(vec) + 1e-300
+    return np.cos(ang / 2) * np.eye(2) - 1j * np.sin(ang / 2) * np.einsum("i,ijk->jk", vec / ang, sig_g)
+
+def loop_U(Om_r, th, T, sense):
+    """Exact propagator for one turn of the field around z (sense = +1/-1) in the time T."""
+    w_turn = sense * 2 * np.pi / T
+    return su2_g(np.array([0, 0, w_turn * T])) @ su2_g(np.array([Om_r * np.sin(th), 0, Om_r * np.cos(th) - w_turn]) * T)
+
+def gate_phase(Om_r, th, T, echo=True):
+    """Relative phase between the two eigenstates and the population error."""
+    up = np.array([np.cos(th / 2), np.sin(th / 2)]); dn = np.array([-np.sin(th / 2), np.cos(th / 2)])
+    basis_g = np.column_stack([up, dn]).astype(complex)
+    U_tot = loop_U(Om_r, th, T, +1)
+    if echo:
+        swap = basis_g @ np.array([[0, 1], [1, 0]]) @ basis_g.conj().T
+        U_tot = swap @ loop_U(Om_r, th, T, -1) @ swap @ U_tot
+    M_g = basis_g.conj().T @ U_tot @ basis_g
+    return np.angle(M_g[0, 0] * np.conj(M_g[1, 1])), abs(M_g[1, 0]) ** 2
+
+wrap_g = lambda q: np.angle(np.exp(1j * q))
+Om_gate, th_gate = 2 * np.pi * 50e6, np.arccos(0.75)
+phi_ad = 4 * np.pi * (1 - np.cos(th_gate))
+sgn_g = 1 if abs(wrap_g(gate_phase(Om_gate, th_gate, 1e-5)[0] - phi_ad)) <= abs(wrap_g(gate_phase(Om_gate, th_gate, 1e-5)[0] + phi_ad)) else -1
+print("loop time (ns)   Omega T/2pi   phase error of the echo gate (rad)   population error")
+err_T = {}
+for T_ns in (50, 100, 200, 500, 1000, 2000):
+    ph_g, leak = gate_phase(Om_gate, th_gate, T_ns * 1e-9); err_T[T_ns] = abs(wrap_g(ph_g - sgn_g * phi_ad))
+    print(f"{T_ns:12d}   {Om_gate * T_ns * 1e-9 / 2 / np.pi:11.1f}   {err_T[T_ns]:34.4f}   {leak:16.1e}")
+T_gate = 500e-9
+drift_echo = abs(wrap_g(gate_phase(1.01 * Om_gate, th_gate, T_gate)[0] - gate_phase(Om_gate, th_gate, T_gate)[0]))
+drift_dyn = 0.01 * Om_gate * T_gate
+print(f"\n1 % drift of the field strength, T = 500 ns: dynamical phase changes by {drift_dyn:.3f} rad, geometric echo gate by {drift_echo:.1e} rad ({drift_dyn / drift_echo:.0f} times less)")
+th_drift = abs(wrap_g(gate_phase(Om_gate, th_gate + np.deg2rad(0.5), T_gate)[0] - gate_phase(Om_gate, th_gate, T_gate)[0]))
+print(f"tilt angle wrong by 0.5 degrees: phase changes by {th_drift:.3f} rad (theory 4 pi sin(theta) dtheta = {4 * np.pi * np.sin(th_gate) * np.deg2rad(0.5):.3f})")
+''')
+
+md(r"""
+**Conclusion.** The echo gate reaches the geometric value $\Phi=\pi$ with an error that falls as $1/T^2$: 0.08 rad for loops of 100 ns and 0.003 rad for 500 ns. A 1 % drift of the field strength changes the dynamical phase by 1.6 rad, which would ruin a dynamical gate of this length, but the geometric gate by less than $10^{-4}$ rad. The immunity has a price and a limit. The gate must be slow compared with $2\pi/\Omega=20$ ns, and the qubit
+must stay coherent during both loops. Moreover, only errors of the field *strength* cancel: an error of 0.5° in the tilt angle changes the solid angle and shifts the phase by 0.07 rad. A geometric gate is robust against noise that preserves the enclosed area, not against every kind of noise.
+""")
+# <<< added: real-world problem
 
 md(r"""
 ## 9. Exercises
@@ -422,6 +522,7 @@ md(r"""
 """)
 
 self_test_cell(B, r'''
+checks["real problem: geometric gate reaches 4 pi (1 - cos theta) and ignores a drift of the field strength"] = err_T[2000] < 0.05 and err_T[2000] < err_T[200] and drift_echo < drift_dyn / 20  # added: real-world
 checks["SymPy: gamma = -Omega/2, gauge shift 2 pi, flux -2 pi"] = sym_ok
 checks["Wilson loop: gauge invariant, converges as M^-2"] = wilson_ok
 checks["solid-angle law for spin-1/2 and spin-1"] = dev_sa < 1e-3

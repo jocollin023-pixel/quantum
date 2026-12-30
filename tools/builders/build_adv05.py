@@ -416,6 +416,43 @@ except ImportError:
     explore()
 ''')
 
+# >>> added: interactive laboratory
+md(r"""
+### 7.2 Interactive parameter laboratory: sudden quenches of the Ising chain
+
+Start in the ground state of $H=-\sum\sigma^z_j\sigma^z_{j+1}-h_i\sum\sigma^x_j$ and switch the field suddenly to $h_f$. The free-fermion solution (§4.1) turns every pair $(k,-k)$ into a precessing two-level system. Parameters: $h_i$, $h_f$, chain length and observation time.
+
+**Experiments:** (1) Quench within one phase and then across $h=1$. How do the excitation probabilities $p_k$ differ near $k=0$? (2) Observe long times in a short chain: when do revivals start? Compare the time with $N/2$ divided by the largest group velocity. (3) Which modes carry most of the energy after a quench from $h_i=3$ to $h_f=0.5$?
+Move the sliders and predict the change *before* you release the mouse. Without `ipywidgets` the cell runs once with the default values.
+""")
+
+code(r'''
+def lab_quench(h_start=2.0, h_end=0.5, length=60, t_max=20.0):
+    length = 2 * (length // 2); k = np.pi * (2 * np.arange(length // 2) + 1) / length; t = np.linspace(0, t_max, 600)
+    vec = lambda h: np.array([np.sin(k), h - np.cos(k)]) / np.hypot(np.sin(k), h - np.cos(k))
+    a, b = vec(h_start), vec(h_end); eps = 2 * np.hypot(np.sin(k), h_end - np.cos(k)); cosd = (a * b).sum(0)
+    def mag(ks_sel):                                                        # transverse magnetization: a precesses about b with frequency 2 eps
+        return 2 / length * np.sum(cosd[:, None] * b[1][:, None] + (a[1] - cosd * b[1])[:, None] * np.cos(2 * eps[:, None] * ks_sel[None, :]), 0)
+    p = (1 - cosd) / 2; fig, ax = plt.subplots(1, 2, figsize=(11, 3.9))
+    ax[0].plot(t, mag(t)); ax[0].axhline(2 / length * np.sum(cosd * b[1]), color="k", ls="--", lw=0.8, label="time average")
+    ax[0].axhline(2 / length * np.sum(b[1]), color="C2", ls=":", label="ground state at $h_f$"); ax[0].set(xlabel="time ($\\hbar/J$)", ylabel="$\\langle\\sigma^x\\rangle$"); ax[0].legend(fontsize=8)
+    ax[1].plot(k, p, "o-", ms=3, label="excitation probability $p_k$"); ax[1].plot(k, eps / eps.max(), "k--", lw=0.8, label="$\\varepsilon_k$ (scaled)"); ax[1].set(xlabel="$k$", ylim=(-0.02, 1.02)); ax[1].legend(fontsize=8)
+    plt.tight_layout(); plt.show()
+    v_max = 2 * min(h_end, 1.0)
+    print(f"energy added per site: {2 / length * np.sum(eps * p):.4f}; quasiparticles per site {2 * p.sum() / length:.4f}; first revival expected near t = N/(2 v_max) = {length / (2 * v_max) if v_max > 0 else np.inf:.1f}")
+
+try:
+    import ipywidgets as widgets
+    widgets.interact(lab_quench, h_start=widgets.FloatSlider(value=2.0, min=0.0, max=4.0, step=0.05, continuous_update=False),
+                     h_end=widgets.FloatSlider(value=0.5, min=0.0, max=4.0, step=0.05, continuous_update=False),
+                     length=widgets.IntSlider(value=60, min=8, max=400, step=2, continuous_update=False),
+                     t_max=widgets.FloatSlider(value=20.0, min=1.0, max=100.0, step=1.0, continuous_update=False))
+except ImportError:
+    print("ipywidgets not installed: static example.")
+    lab_quench()
+''')
+# <<< added: interactive laboratory
+
 md(r"""
 ## 8. Physical interpretation
 
@@ -428,6 +465,58 @@ vanishes as $(1-h^2)^{1/8}$, the same exponent $\beta=1/8$ as in the 2D classica
 **Symmetries make ED possible.** The Hilbert space doubles with every spin, so each symmetry sector saved is a factor gained. Parity halves it; translation and reflection would reduce it by another factor of $\sim2N$. Combined with Lanczos, which
 needs only matrix–vector products, this pushes ED to $N\approx30$–40 for spin-1/2 chains on large computers.
 """)
+
+# >>> added: real-world problem
+md(r"""
+### 8.1 Real-world problem: how fast can a quantum annealer run?
+
+**Problem.** A quantum annealer solves optimization problems by slowly turning off a transverse field. The slowest point is a quantum phase transition, where the gap closes. For a chain of 2 000 superconducting qubits with a coupling $J/h=1$ GHz, how long must the ramp last so that less than one error (domain wall) is expected? Compare with a coherence time of tens of nanoseconds. Such an experiment was reported by King et al. (*Nature Physics* **18**, 1324, 2022).
+
+**Method.** Ramp $h(t)/J=-t/\tau_Q$ from 5 to 0. Each pair $(k,-k)$ is a Landau–Zener problem (§4.1):
+$$i\hbar\dot\psi_k=2J\left[(h/J-\cos k)\,\sigma^z+\sin k\,\sigma^x\right]\psi_k .$$
+We integrate all modes with an exactly unitary midpoint propagator and count the domain walls at the end, $n=\frac1N\sum_kp_k$. The Kibble–Zurek law, with the exact prefactor of Dziarmaga (2005), is
+$$n=\frac{1}{2\pi}\sqrt{\frac{\hbar}{2J\tau_Q}} .$$
+The model has no noise and no disorder.
+""")
+
+code(r'''
+from scipy import constants as SI
+
+def ramp_defects(tau, N_q=1000, h_start_r=5.0, dt_r=0.02):
+    """Domain walls per site after the ramp h = h_start -> 0 at the rate 1/tau (time unit hbar/J)."""
+    k = np.pi * (2 * np.arange(N_q // 2) + 1) / N_q; sk, ck = 2 * np.sin(k), np.cos(k)
+    n_st = int(np.ceil(h_start_r * tau / dt_r)); dt = h_start_r * tau / n_st
+    z0 = 2 * (h_start_r - ck); ang = np.arctan2(sk, z0)
+    a, b = -np.sin(ang / 2) + 0j, np.cos(ang / 2) + 0j                      # ground state of z sigma_z + s sigma_x
+    for j in range(n_st):
+        z = 2 * (h_start_r * (1 - (j + 0.5) / n_st) - ck); w = np.hypot(z, sk); c, s = np.cos(w * dt), np.sin(w * dt) / w
+        a, b = (c - 1j * s * z) * a - 1j * s * sk * b, -1j * s * sk * a + (c + 1j * s * z) * b
+    ang = np.arctan2(sk, -2 * ck)
+    return 2 / N_q * np.sum(np.abs(np.cos(ang / 2) * a + np.sin(ang / 2) * b) ** 2)      # overlap with the excited state at h = 0
+
+tau_list = np.array([1.0, 2.0, 4.0, 8.0, 16.0, 32.0, 64.0])
+n_def = np.array([ramp_defects(tq) for tq in tau_list]); n_KZ = 1 / (2 * np.pi * np.sqrt(2 * tau_list))
+slope_KZ = np.polyfit(np.log(tau_list[3:]), np.log(n_def[3:]), 1)[0]
+dt_err = abs(ramp_defects(16.0, dt_r=0.01) / ramp_defects(16.0) - 1)
+print("tau_Q (hbar/J)   defects per site   Kibble-Zurek law")
+for tq, nd, nk in zip(tau_list, n_def, n_KZ):
+    print(f"{tq:10.0f}   {nd:16.5f}   {nk:16.5f}")
+print(f"fitted exponent {slope_KZ:.3f} (theory -0.5); relative time-step error {dt_err:.1e}")
+J_ann = SI.h * 1e9                                                          # J
+t_unit = SI.hbar / J_ann
+tau_need = t_unit * 0.5 * (2000 / (2 * np.pi)) ** 2
+tau_coh = 20e-9
+n_coh = 1 / (2 * np.pi * np.sqrt(2 * tau_coh / t_unit))
+print(f"time unit hbar/J = {t_unit * 1e9:.3f} ns; ramp time for one error in 2000 qubits: tau_Q = {tau_need * 1e6:.1f} us")
+print(f"a ramp with tau_Q = 20 ns leaves about {2000 * n_coh:.0f} errors, one per {1 / n_coh:.0f} qubits")
+plt.figure(figsize=(6.5, 3.8)); plt.loglog(tau_list, n_def, "o", label="simulation"); plt.loglog(tau_list, n_KZ, "k--", label="Kibble–Zurek"); plt.xlabel("$\\tau_Q\\;(\\hbar/J)$"); plt.ylabel("domain walls per site"); plt.legend(); plt.tight_layout(); plt.show()
+''')
+
+md(r"""
+**Conclusion.** The simulation confirms the exponent $-\tfrac12$ and the prefactor of the Kibble–Zurek law to better than 1 % for slow ramps. An error-free ramp of 2 000 qubits needs $\tau_Q\approx8$ µs, several hundred times longer than the assumed coherence time. A ramp with $\tau_Q=20$ ns stays coherent, but it leaves about 20 domain walls, one per 100 qubits. The scaling is unfavourable: since $n\propto\tau_Q^{-1/2}$, the ramp time grows with the *square* of the chain length.
+Annealers thus work as approximate optimizers, or run longer than the coherence time and rely on relaxation. The good news is that the defect density is a quantitative test of quantum dynamics: coherent chains follow this law, and noise produces deviations at long times. The uniform chain is a benchmark, not a hard problem; in disordered problems the smallest gap can be much smaller.
+""")
+# <<< added: real-world problem
 
 md(r"""
 ## 9. Exercises
@@ -486,6 +575,7 @@ md(r"""
 """)
 
 self_test_cell(B, r'''
+checks["real problem: Kibble-Zurek defects (exponent -1/2, prefactor within 5%)"] = abs(slope_KZ + 0.5) < 0.02 and np.all(np.abs(n_def[3:] / n_KZ[3:] - 1) < 0.05) and dt_err < 1e-3  # added: real-world
 checks["SymPy: Bogoliubov angle derivative, CFT gap pi J/2"] = sym_ok
 checks["Kronecker and bit constructions identical; [H, P] = 0"] = build_dev < 1e-12 and comm < 1e-12
 checks["ED = free fermions to 1e-10 in both parity sectors (N <= 16)"] = ed_dev < 1e-10

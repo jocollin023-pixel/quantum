@@ -349,6 +349,47 @@ except ImportError:
     explore()
 ''')
 
+# >>> added: interactive laboratory
+md(r"""
+### 7.2 Interactive parameter laboratory: a topological ribbon
+
+A ribbon of the Qi–Wu–Zhang model $\mathbf d=(A\sin k_x,A\sin k_y,u+\cos k_x+\cos k_y)$, periodic in $x$ and with $N_y$ rows. States are coloured by their position (red: lower edge, blue: upper edge). Parameters: $u$, the velocity $A$, the width, and a potential $V_e$ applied to the lower edge row.
+
+**Experiments:** (1) Cross $u=0$ and $u=\pm2$: what happens to the edge states and the Chern number? (2) Make the ribbon narrow until the edge states open a gap. (3) Apply a strong edge potential. The edge band changes its shape, but can you *remove* it from the gap? (4) Reduce $A$: does the topology change?
+Move the sliders and predict the change *before* you release the mouse. Without `ipywidgets` the cell runs once with the default values.
+""")
+
+code(r'''
+def lab_ribbon(u=-1.0, velocity=1.0, rows=20, edge_potential=0.0):
+    sx, sy, sz = np.array([[0, 1], [1, 0]]), np.array([[0, -1j], [1j, 0]]), np.diag([1.0, -1.0])
+    ks = np.linspace(-np.pi, np.pi, 61); hop = sz / 2 + velocity * sy / 2j; s_up = np.diag(np.ones(rows - 1), 1)
+    y = np.repeat(np.arange(rows), 2) / (rows - 1) * 2 - 1; pot = np.zeros(2 * rows); pot[:2] = edge_potential
+    base = np.kron(s_up, hop); base = base + base.conj().T + np.diag(pot)
+    h = base + np.array([np.kron(np.eye(rows), velocity * np.sin(k) * sx + (u + np.cos(k)) * sz) for k in ks])
+    w, v = np.linalg.eigh(h); pos = np.einsum("kai,a->ki", np.abs(v) ** 2, y)
+    q = 2 * np.pi * np.arange(40) / 40; kx, ky = np.meshgrid(q, q, indexing="ij")
+    d = np.stack([velocity * np.sin(kx), velocity * np.sin(ky), u + np.cos(kx) + np.cos(ky)])
+    _, vec = np.linalg.eigh(np.einsum("iab,ixy->xyab", np.array([sx, sy, sz]), d)); g = vec[..., 0]
+    link = lambda ax: np.sum(g.conj() * np.roll(g, -1, ax), -1); ux, uy = link(0), link(1)
+    flux = np.angle(ux * np.roll(uy, -1, 0) * np.conj(np.roll(ux, -1, 1)) * np.conj(uy)); gap = 2 * np.sqrt((d**2).sum(0)).min()
+    fig, ax = plt.subplots(1, 2, figsize=(11, 4.1))
+    sc = ax[0].scatter(np.repeat(ks, 2 * rows), w.ravel(), c=pos.ravel(), cmap="coolwarm_r", s=3, vmin=-1, vmax=1); fig.colorbar(sc, ax=ax[0], label="mean position (−1 lower, +1 upper edge)")
+    ax[0].set(xlabel="$k_x$", ylabel="$E$", title="ribbon bands"); im = ax[1].pcolormesh(np.fft.fftshift(flux), cmap="RdBu", vmin=-np.abs(flux).max(), vmax=np.abs(flux).max())
+    fig.colorbar(im, ax=ax[1]); ax[1].set(title="Berry flux per plaquette (centre: $k=0$)", xlabel="$k_y$ index", ylabel="$k_x$ index"); plt.tight_layout(); plt.show()
+    print(f"Chern number of the lower band: {flux.sum() / 2 / np.pi:+.0f}" + ("  (gap nearly closed: not reliable)" if gap < 0.05 else "") + f"; smallest bulk gap on the grid {gap:.3f}")
+
+try:
+    import ipywidgets as widgets
+    widgets.interact(lab_ribbon, u=widgets.FloatSlider(value=-1.0, min=-3.0, max=3.0, step=0.1, continuous_update=False),
+                     velocity=widgets.FloatSlider(value=1.0, min=0.2, max=2.0, step=0.1, continuous_update=False),
+                     rows=widgets.IntSlider(value=20, min=4, max=24, step=1, continuous_update=False),
+                     edge_potential=widgets.FloatSlider(value=0.0, min=-3.0, max=3.0, step=0.1, continuous_update=False))
+except ImportError:
+    print("ipywidgets not installed: static example.")
+    lab_ribbon()
+''')
+# <<< added: interactive laboratory
+
 md(r"""
 ## 8. Physical interpretation
 
@@ -361,6 +402,57 @@ distinguishes the phases. The difference is global, as for the SSH winding numbe
 **Edges must conduct.** Where a $C=-1$ region meets vacuum ($C=0$), the invariant must change. This forces $|C|$ chiral modes to the boundary. In the ribbon they appear as branches connecting the bands across the gap, localized
 on opposite edges with opposite velocities. These one-way channels are immune to backscattering and carry the quantized Hall current.
 """)
+
+# >>> added: real-world problem
+md(r"""
+### 8.1 Real-world problem: a resistance standard without a magnet
+
+**Problem.** The quantum Hall effect defines the ohm in practice, but it needs a field of several tesla. A Chern insulator would give the resistance $h/e^2$ *without* a magnet. In thin films of magnetically doped (Bi,Sb)$_2$Te$_3$ this was observed in 2013, at 30 mK (Chang et al., *Science* **340**, 167). How cold must such a device be for an accuracy of one part per million, and why is the required temperature so low?
+
+**Model.** We use the lattice model of §3 with realistic scales, $\mathbf d=(A\sin k_x,\,A\sin k_y,\,-m_0+2B(2-\cos k_x-\cos k_y))$ with $A=300$ meV, $B=150$ meV (lattice step 1 nm) and gap $2m_0$. At temperature $T$, with the Fermi level in the middle of the gap,
+$$\sigma_{xy}=\frac{e^2}{h}\,\frac{1}{2\pi}\int d^2k\,\mathcal F_-(\mathbf k)\,[f(-|d|)-f(|d|)].$$
+For a small gap, the curvature is concentrated in $|k|\lesssim m_0/A$. We therefore integrate with the substitution $k=\kappa\sinh y$, which places most points near $k=0$.
+""")
+
+code(r'''
+from scipy import constants as SI
+from scipy.optimize import brentq as brentq_hall
+from scipy.special import expit
+
+A_ti, B_ti = 300.0, 150.0                                                   # meV
+R_K = SI.h / SI.e**2
+gl_x, gl_w = np.polynomial.legendre.leggauss(160)
+
+def hall_deviation(m0, T_K):
+    """1 - |sigma_xy|/(e^2/h) for mass m0 (meV); returns also the zero-temperature value."""
+    kap = m0 / A_ti; y_max = np.arcsinh(np.pi / kap)
+    k = kap * np.sinh(y_max * gl_x); wk = gl_w * y_max * kap * np.cosh(y_max * gl_x)
+    KX, KY = np.meshgrid(k, k, indexing="ij")
+    d1, d2, d3 = A_ti * np.sin(KX), A_ti * np.sin(KY), -m0 + 4 * B_ti * (np.sin(KX / 2) ** 2 + np.sin(KY / 2) ** 2)
+    norm_d = np.sqrt(d1**2 + d2**2 + d3**2)
+    # d . (dd/dkx x dd/dky) for this model
+    trip_d = A_ti**2 * np.cos(KX) * np.cos(KY) * d3 - A_ti * np.cos(KY) * 2 * B_ti * np.sin(KX) * d1 - A_ti * np.cos(KX) * 2 * B_ti * np.sin(KY) * d2
+    curv = trip_d / (2 * norm_d**3) * np.outer(wk, wk) / (2 * np.pi)
+    lost = 2 * expit(-norm_d / (SI.k * T_K / SI.e * 1e3)) if T_K > 0 else np.zeros_like(norm_d)
+    return np.abs(np.sum(curv * lost)), np.abs(np.sum(curv))
+
+print(f"h/e^2 = {R_K:.3f} Ohm")
+c_num = {m0: hall_deviation(m0, 0)[1] for m0 in (0.05, 0.5, 5.0, 25.0)}
+print("integrated Chern number:", {2 * m0: round(float(c), 8) for m0, c in c_num.items()}, "(key: gap in meV)")
+print("gap (meV)   T for 1 ppm (K)   T for 1 % (K)   gap/(k_B T) at 1 ppm")
+T_ppm = {}
+for m0 in c_num:
+    kT0 = 2 * m0 / (SI.k / SI.e * 1e3)
+    T_ppm[m0] = brentq_hall(lambda T: np.log(hall_deviation(m0, T)[0] / 1e-6), kT0 / 80, kT0 / 5)
+    T_pc = brentq_hall(lambda T: np.log(hall_deviation(m0, T)[0] / 1e-2), kT0 / 80, kT0 / 2)
+    print(f"{2 * m0:8.1f}   {T_ppm[m0]:15.4f}   {T_pc:13.4f}   {kT0 / T_ppm[m0]:15.1f}")
+''')
+
+md(r"""
+**Conclusion.** The integrated curvature is exactly 1 at zero temperature whatever the gap, and so the resistance is $h/e^2=25\,812.807$ Ω, independent of material parameters. At finite temperature, thermally excited carriers reduce $\sigma_{xy}$. An accuracy of 1 ppm needs $k_BT\lesssim E_\text{gap}/22$. An ideal magnetic gap of 10 meV would allow 5 K, but an *effective* gap of 0.1 meV requires about 50 mK. The very low temperatures needed in the first experiments
+therefore point to an effective transport gap far below the ideal one, which is usually attributed to disorder in the doped films. The most useful improvement is a cleaner material with a larger gap, not a better refrigerator. The estimate leaves out the longitudinal conductance, which grows with the same activated law and is what experimenters monitor.
+""")
+# <<< added: real-world problem
 
 md(r"""
 ## 9. Exercises
@@ -419,6 +511,7 @@ md(r"""
 """)
 
 self_test_cell(B, r'''
+checks["real problem: Hall resistance h/e^2 = 25812.807 Ohm, Chern integral = 1, 1 ppm temperature scales with the gap"] = abs(R_K - 25812.807) < 0.001 and all(abs(c - 1) < 1e-5 for c in c_num.values()) and abs(T_ppm[5.0] / T_ppm[0.5] / 10 - 1) < 0.05  # added: real-world
 checks["SymPy: degree count C = 0, +1, -1, real-space hoppings"] = sym_ok
 checks["FHS: integer, gauge invariant, correct on N >= 4 grids"] = fhs_ok
 checks["direct curvature integral converges; matches plaquette flux"] = direct_ok

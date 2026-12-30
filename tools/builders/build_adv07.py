@@ -498,6 +498,47 @@ fig.tight_layout()
 plt.show()
 ''')
 
+# >>> added: interactive laboratory
+md(r"""
+### 7.1 Interactive parameter laboratory: a driven atom with every kind of noise
+
+Lindblad dynamics of a two-level atom, started in the ground state: drive $\Omega$, detuning $\Delta$, spontaneous emission (rate $\gamma=1$) enhanced by $\bar n$ thermal photons, and pure dephasing $\gamma_\phi$. The Liouvillian is a $4\times4$ matrix, so the evolution and the steady state are exact.
+
+**Experiments:** (1) Increase $\Omega$ from 0.2 to 6: when do damped Rabi oscillations appear? (2) Can the steady-state excited population exceed ½? Try all parameters. (3) Compare dephasing with emission: which one destroys the coherence but leaves the populations alone when $\Omega=0$? (4) Set $\Omega=0$ and vary $\bar n$. Which temperature law do you find?
+Move the sliders and predict the change *before* you release the mouse. Without `ipywidgets` the cell runs once with the default values.
+""")
+
+code(r'''
+def lab_open_atom(rabi=3.0, detuning=0.0, n_thermal=0.0, dephasing=0.0, t_max=10.0):
+    from scipy.linalg import expm
+    sm = np.array([[0, 1], [0, 0]], complex); eye = np.eye(2); num = np.diag([0.0, 1.0])     # basis: ground, excited
+    h = -detuning * num + rabi / 2 * (sm + sm.T); liou = -1j * (np.kron(h, eye) - np.kron(eye, h.T))
+    for rate, op in ((1 + n_thermal, sm), (n_thermal, sm.T), (2 * dephasing, num.astype(complex))):
+        dd = op.conj().T @ op; liou = liou + rate * (np.kron(op, op.conj()) - 0.5 * (np.kron(dd, eye) + np.kron(eye, dd.T)))
+    ts = np.linspace(0, t_max, 400); step = expm(liou * (ts[1] - ts[0])); r = np.array([1, 0, 0, 0], complex); traj = [r]
+    for _ in ts[1:]:
+        r = step @ r; traj.append(r)
+    traj = np.array(traj); a = np.vstack([liou, [1, 0, 0, 1]]); ss = np.linalg.lstsq(a, np.array([0, 0, 0, 0, 1], complex), rcond=None)[0]
+    x, y, z = 2 * traj[:, 1].real, -2 * traj[:, 1].imag, np.real(traj[:, 0] - traj[:, 3])
+    fig, ax = plt.subplots(1, 2, figsize=(11, 3.9)); ax[0].plot(ts, traj[:, 3].real, label="excited population"); ax[0].plot(ts, np.abs(traj[:, 1]), label="|coherence|")
+    ax[0].plot(ts, np.real(np.abs(traj) ** 2).sum(1), ":", color="gray", label="purity"); ax[0].axhline(ss[3].real, color="k", ls="--", lw=0.8); ax[0].set(xlabel="$\\gamma t$", ylim=(0, 1.03)); ax[0].legend(fontsize=8)
+    c = np.linspace(0, 2 * np.pi, 200); ax[1].plot(np.cos(c), np.sin(c), "0.7"); ax[1].plot(np.hypot(x, y) * np.where(y >= 0, 1, -1), z); ax[1].plot(np.hypot(2 * ss[1].real, 2 * ss[1].imag) * (1 if ss[1].imag <= 0 else -1), (ss[0] - ss[3]).real, "ro")
+    ax[1].set(aspect="equal", xlabel="transverse Bloch component (signed)", ylabel="$z$ (up: ground state)", title="path in the Bloch ball"); plt.tight_layout(); plt.show()
+    print(f"steady state: excited population {ss[3].real:.4f}, coherence {abs(ss[1]):.4f}; slowest decay rate {np.sort(-np.linalg.eigvals(liou).real)[1]:.3f}")
+
+try:
+    import ipywidgets as widgets
+    widgets.interact(lab_open_atom, rabi=widgets.FloatSlider(value=3.0, min=0.0, max=10.0, step=0.1, continuous_update=False),
+                     detuning=widgets.FloatSlider(value=0.0, min=-10.0, max=10.0, step=0.1, continuous_update=False),
+                     n_thermal=widgets.FloatSlider(value=0.0, min=0.0, max=3.0, step=0.1, continuous_update=False),
+                     dephasing=widgets.FloatSlider(value=0.0, min=0.0, max=5.0, step=0.1, continuous_update=False),
+                     t_max=widgets.FloatSlider(value=10.0, min=1.0, max=40.0, step=1.0, continuous_update=False))
+except ImportError:
+    print("ipywidgets not installed: static example.")
+    lab_open_atom()
+''')
+# <<< added: interactive laboratory
+
 md(r"""
 ## 8. Physical interpretation
 
@@ -511,6 +552,62 @@ md(r"""
 
 **Limits of the Lindblad picture.** The derivation needs a memoryless bath, i.e. bath correlation times much shorter than $T_1$, $T_2$. Structured environments (photonic band gaps, $1/f$ noise in superconducting circuits) violate this and require non-Markovian methods (Breuer, Laine, Piilo and Vacchini, 2016).
 """)
+
+# >>> added: real-world problem
+md(r"""
+### 8.1 Real-world problem: stopping an atomic beam with light
+
+**Problem.** A sodium beam leaves an oven with a velocity of about 800 m/s. A laser on the D$_2$ line (589.16 nm in vacuum, natural width $\Gamma/2\pi=9.79$ MHz) shines against the beam. How long must the slowing section be? How cold can atoms become afterwards in "optical molasses", between two counter-propagating beams?
+
+**Method.** The atom is the driven, damped two-level system of §5.4. In the steady state it scatters photons at the rate $R=\Gamma\rho_{ee}$, and each photon transfers a momentum $\hbar k$, so $F=\hbar k\,\Gamma\rho_{ee}(\Delta)$. We take $\rho_{ee}$ from the null space of the Liouvillian and compare it with $\rho_{ee}=\tfrac{s/2}{1+s+4\Delta^2/\Gamma^2}$, $s=2\Omega^2/\Gamma^2$.
+In the molasses, the Doppler shift $\Delta\mp kv$ makes the force $F(v)\approx-\beta v$. Random photon recoils heat the atom with a diffusion constant $D_p=\hbar^2k^2\,\Gamma\,(\rho_{ee}^{(1)}+\rho_{ee}^{(2)})$, half from absorption and half from emission (one-dimensional model). The balance gives $k_BT=D_p/\beta$. The model treats the two beams as independent, which requires $s\ll1$.
+""")
+
+code(r'''
+from scipy import constants as SI
+from scipy.optimize import minimize_scalar
+
+lam_Na, Gam_Na, m_Na = 589.158e-9, 2 * np.pi * 9.79e6, 22.98977 * SI.atomic_mass
+k_Na = 2 * np.pi / lam_Na
+I_sat = np.pi * SI.h * SI.c * Gam_Na / (3 * lam_Na**3)
+
+def rho_ee_lindblad(delta, s):
+    """Steady-state excited population; delta in units of Gamma, s = saturation parameter."""
+    Om_s = np.sqrt(s / 2); low = np.array([[0, 1], [0, 0]], complex); I2_s = np.eye(2); pe = np.diag([0, 1.0])
+    H_s = -delta * pe + Om_s / 2 * (low + low.T)
+    L_s = -1j * (np.kron(H_s, I2_s) - np.kron(I2_s, H_s.T)) + np.kron(low, low) - 0.5 * (np.kron(pe, I2_s) + np.kron(I2_s, pe))
+    A_s = L_s.copy(); A_s[0] = [1, 0, 0, 1]                                 # replace one redundant row by the trace condition
+    return np.linalg.solve(A_s, np.array([1, 0, 0, 0], complex))[3].real
+
+rho_formula = lambda delta, s: s / 2 / (1 + s + 4 * delta**2)
+dev_rho = max(abs(rho_ee_lindblad(d_, s_) - rho_formula(d_, s_)) for d_ in (-2, -0.5, 0, 1.0) for s_ in (0.01, 1, 10))
+v_rec = SI.hbar * k_Na / m_Na
+print(f"Liouvillian vs formula: {dev_rho:.1e};  recoil velocity {v_rec * 100:.2f} cm/s;  saturation intensity {I_sat / 10:.2f} mW/cm^2")
+print(f"photons needed to stop 800 m/s: {800 / v_rec:.0f}")
+print("  s    scattering rate (1/s)   deceleration (m/s^2)   stopping length (m)   time (ms)")
+stop_len = {}
+for s_ in (0.5, 1, 3, 10):
+    rate_s = Gam_Na * rho_ee_lindblad(0, s_); acc = rate_s * v_rec; stop_len[s_] = 800**2 / (2 * acc)
+    print(f"{s_:4.1f}   {rate_s:20.3g}   {acc:20.3g}   {stop_len[s_]:18.2f}   {800 / acc * 1e3:9.2f}")
+print(f"Doppler shift at 800 m/s: {800 / lam_Na / 1e9:.2f} GHz = {800 * k_Na / Gam_Na:.0f} line widths")
+
+def molasses_T(delta, s=0.01, dv=0.01):
+    """Doppler temperature (K) for two weak beams with detuning delta (units of Gamma)."""
+    force = lambda v: SI.hbar * k_Na * Gam_Na * (rho_ee_lindblad(delta - k_Na * v / Gam_Na, s) - rho_ee_lindblad(delta + k_Na * v / Gam_Na, s))
+    beta = -(force(dv) - force(-dv)) / (2 * dv)
+    diff = (SI.hbar * k_Na) ** 2 * Gam_Na * 2 * rho_ee_lindblad(delta, s)
+    return diff / beta / SI.k
+
+best_m = minimize_scalar(molasses_T, bounds=(-2, -0.1), method="bounded")
+T_D = SI.hbar * Gam_Na / (2 * SI.k)
+print(f"lowest molasses temperature {best_m.fun * 1e6:.0f} uK at a detuning of {best_m.x:.2f} Gamma; Doppler limit hbar Gamma/2k_B = {T_D * 1e6:.0f} uK")
+''')
+
+md(r"""
+**Conclusion.** Every photon changes the velocity by only 3 cm/s, but a saturated atom scatters more than $10^7$ photons per second. The resulting deceleration is about 80 000 times the acceleration of gravity, and a beam at 800 m/s stops within 0.4–1 m. The calculation assumes that the laser stays on resonance, while the Doppler shift changes by 1.4 GHz (139 line widths) during the slowing. Real machines compensate this with a spatially varying magnetic field (Zeeman slower) or a
+frequency sweep. In the molasses the lowest temperature is 236 µK, at a detuning of $-\Gamma/2$, in agreement with the Doppler limit $\hbar\Gamma/2k_B=235$ µK. Experiments in 1988 found *lower* temperatures, about 40 µK (Lett et al., *Phys. Rev. Lett.* **61**, 169): a two-level atom is not the whole story, because the magnetic sublevels of sodium provide additional cooling mechanisms.
+""")
+# <<< added: real-world problem
 
 md(r"""
 ## 9. Exercises
@@ -575,6 +672,7 @@ md(r"""
 """)
 
 self_test_cell(B, r'''
+checks["real problem: laser cooling of sodium (steady state, Doppler limit at -Gamma/2)"] = dev_rho < 1e-12 and abs(best_m.fun / T_D - 1) < 0.03 and abs(best_m.x + 0.5) < 0.03 and 0.3 < stop_len[10] < stop_len[1] < 1  # added: real-world
 checks["SymPy: Bloch equations and steady-state rho_ee"] = sym_ok
 checks["Liouvillian: vec identity, trace/Hermiticity preservation, spectrum {0,-1/T1,-1/T2+-iw0}"] = liou_ok
 checks["expm = solve_ivp = analytic T1/T2 decay; positivity; fitted T1, T2"] = prop_ok

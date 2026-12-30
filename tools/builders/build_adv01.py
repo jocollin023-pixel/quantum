@@ -367,6 +367,46 @@ except ImportError:
     explore()
 ''')
 
+# >>> added: interactive laboratory
+md(r"""
+### 7.2 Interactive parameter laboratory: transmission of many disordered samples
+
+An ensemble of disordered chains (hopping $t=1$, site energies uniform in $[-W/2,W/2]$) between perfect leads. The transmission is calculated exactly for every sample. Parameters: $W$, chain length, energy and number of samples.
+
+**Experiments:** (1) For $W=1$, find the length at which the *typical* transmission $e^{\langle\ln T\rangle}$ drops below $1/e$. (2) Compare the mean and the typical transmission of long chains. Why do they differ so much? (3) Move the energy towards the band edge $|E|=2$: what happens to the localization length? (4) Watch the histogram of $\ln T$ change from a peak at 0 to a broad Gaussian.
+Move the sliders and predict the change *before* you release the mouse. Without `ipywidgets` the cell runs once with the default values.
+""")
+
+code(r'''
+def lab_disordered_samples(disorder=1.0, length=100, energy=0.5, samples=400):
+    rng = np.random.default_rng(0); k = np.arccos(-energy / 2)       # E = -2 cos k
+    ph = np.exp(1j * k); p1, p2 = np.ones(samples, complex), np.full(samples, ph)                 # psi_n and psi_{n+1} of the outgoing wave
+    log_scale = np.zeros(samples); lengths, typical, mean = [], [], []
+    for j in range(1, length + 1):
+        p1, p2 = (disorder * (rng.random(samples) - 0.5) - energy) * p1 - p2, p1                  # psi_{n-1} from psi_n and psi_{n+1}
+        if j % max(length // 40, 1) == 0 or j == length:
+            ln_t = -2 * np.log(np.abs((p2 - p1 / ph) / (ph - 1 / ph))) - 2 * log_scale            # amplitude of the incoming wave
+            lengths.append(j); typical.append(np.exp(ln_t.mean())); mean.append(np.exp(ln_t).mean())
+        s = np.abs(p1) + np.abs(p2); p1, p2 = p1 / s, p2 / s; log_scale += np.log(s)
+    fig, ax = plt.subplots(1, 2, figsize=(11, 3.9))
+    ax[0].semilogy(lengths, mean, label="mean $\\langle T\\rangle$"); ax[0].semilogy(lengths, typical, label="typical $e^{\\langle\\ln T\\rangle}$")
+    ax[0].set(xlabel="length", ylabel="transmission"); ax[0].legend()
+    ax[1].hist(ln_t, bins=40, color="C1"); ax[1].set(xlabel="$\\ln T$", ylabel="samples", title=f"length {length}"); plt.tight_layout(); plt.show()
+    born = disorder**2 / (12 * (4 - energy**2))
+    print(f"-<ln T>/L = {-ln_t.mean() / length:.5f}, weak-disorder theory {born:.5f}; mean/typical = {mean[-1] / typical[-1]:.3g}")
+
+try:
+    import ipywidgets as widgets
+    widgets.interact(lab_disordered_samples, disorder=widgets.FloatSlider(value=1.0, min=0.1, max=6.0, step=0.1, continuous_update=False),
+                     length=widgets.IntSlider(value=100, min=10, max=600, step=10, continuous_update=False),
+                     energy=widgets.FloatSlider(value=0.5, min=-1.9, max=1.9, step=0.05, continuous_update=False),
+                     samples=widgets.IntSlider(value=400, min=50, max=2000, step=50, continuous_update=False))
+except ImportError:
+    print("ipywidgets not installed: static example.")
+    lab_disordered_samples()
+''')
+# <<< added: interactive laboratory
+
 md(r"""
 ## 8. Physical interpretation
 
@@ -379,6 +419,61 @@ The IPR scaling shows how hard it is to see this in a finite sample: when $N<\xi
 **Precision reveals subtle physics.** The 9 % band-centre anomaly is invisible to the naive perturbative argument. It arises from a resonance between the disorder and the wavelength $\lambda=4$ lattice
 sites. Controlled statistics (ensembles, standard errors, fixed seeds) turn a numerical experiment into a quantitative test of theory.
 """)
+
+# >>> added: real-world problem
+md(r"""
+### 8.1 Real-world problem: does Ohm's law hold in a nanowire?
+
+**Problem.** An InAs nanowire ($m^*=0.023\,m_e$) with a single occupied subband has a Fermi energy of 20 meV and a mobility of 10 000 cm$^2$/Vs. A classical engineer predicts a resistance proportional to the length. What does quantum mechanics predict for a wire of 0.1–1 µm at a temperature low enough for coherent transport?
+
+**Model.** Discretize the wire with step $a=5$ nm, so $t=\hbar^2/2m^*a^2$. The mobility fixes the scattering time $\tau=\mu m^*/e$. In one dimension only backscattering relaxes the current, and the backscattering length is $\ell_b=2v_F\tau$. In the Born approximation, site disorder of width $W$ gives
+$$\frac{a}{\ell_b}=\frac{W^2}{48\,t^2\sin^2ka},$$
+which determines $W$. The Landauer formula with two spin directions gives $R=\dfrac{h}{2e^2}\dfrac1T$. If the scatterers act *incoherently*, probabilities add up to Ohm's law plus a contact resistance, $R=\dfrac{h}{2e^2}(1+L/\ell_b)$.
+""")
+
+code(r'''
+from scipy import constants as SI
+
+m_wire, EF_wire, mob, a_wire = 0.023 * SI.m_e, 0.020 * SI.e, 1.0, 5e-9     # kg, J, m^2/Vs, m
+t_wire = SI.hbar**2 / (2 * m_wire * a_wire**2)
+tau_wire = mob * m_wire / SI.e
+ka_wire = np.arccos(1 - EF_wire / (2 * t_wire))                             # E_F measured from the band bottom
+v_wire = 2 * t_wire * a_wire * np.sin(ka_wire) / SI.hbar
+ell_b = 2 * v_wire * tau_wire
+W_wire = np.sqrt(48 * a_wire / ell_b) * np.sin(ka_wire)                     # in units of t
+R_q = SI.h / (2 * SI.e**2)
+print(f"t = {t_wire / SI.e * 1e3:.1f} meV, tau = {tau_wire * 1e12:.3f} ps, v_F = {v_wire:.3g} m/s, backscattering length {ell_b * 1e9:.0f} nm, W = {W_wire * t_wire / SI.e * 1e3:.1f} meV")
+
+def wire_lnT(W, ka, n_sites, n_samples, seed, record):
+    """ln T for an ensemble of wires; returns an array (len(record), n_samples)."""
+    rng = np.random.default_rng(seed); ph = np.exp(1j * ka); E_t = -2 * np.cos(ka)
+    p1, p2 = np.ones(n_samples, complex), np.full(n_samples, ph)            # psi_n and psi_{n+1} of the outgoing wave
+    logs, out = np.zeros(n_samples), []
+    for j in range(1, n_sites + 1):
+        p1, p2 = (W * (rng.random(n_samples) - 0.5) - E_t) * p1 - p2, p1    # psi_{n-1} from psi_n and psi_{n+1}
+        if j in record:
+            inc = np.abs((p2 - p1 / ph) / (ph - 1 / ph)) ** 2               # amplitude of the incoming wave
+            out.append(-np.log(inc) - 2 * logs)
+        s_ = np.abs(p1) + np.abs(p2); p1, p2 = p1 / s_, p2 / s_; logs += np.log(s_)
+    return np.array(out)
+
+L_um = np.array([0.1, 0.2, 0.4, 0.6, 0.8, 1.0]); rec_wire = np.rint(L_um * 1e-6 / a_wire).astype(int)
+lnT_w = wire_lnT(W_wire, ka_wire, rec_wire[-1], 20000, 11, set(rec_wire))
+assert lnT_w.max() < 1e-9 and np.abs(wire_lnT(0.0, ka_wire, 50, 3, 0, {50})).max() < 1e-10            # T <= 1; perfect wire: T = 1
+R_typ = R_q * np.exp(-lnT_w.mean(1)); R_ohm = R_q * (1 + L_um * 1e-6 / ell_b)
+slope_w = -np.polyfit(L_um * 1e-6, lnT_w.mean(1), 1)[0] * ell_b
+print("length (um)   Ohm + contact (kOhm)   coherent, typical (kOhm)   10%...90% of the samples (kOhm)")
+for i_w, lum in enumerate(L_um):
+    q10, q90 = R_q * np.exp(-np.quantile(lnT_w[i_w], [0.9, 0.1])) / 1e3
+    print(f"{lum:9.1f}   {R_ohm[i_w] / 1e3:20.1f}   {R_typ[i_w] / 1e3:24.1f}   {q10:14.1f} ... {q90:.0f}")
+print(f"-d<ln T>/dL times the backscattering length = {slope_w:.3f} (weak-disorder theory: 1)")
+''')
+
+md(r"""
+**Conclusion.** For wires shorter than the backscattering length (139 nm) the two pictures nearly agree. For longer ones Ohm's law fails badly: at 1 µm the engineer expects 0.1 MΩ, while the typical coherent wire has about 19 MΩ, because the resistance grows *exponentially* with length. The samples also differ from each other by orders of magnitude, so a single measurement says little about "the" resistance of such a wire.
+In a real experiment, phonons and electron–electron scattering destroy the phase after a length $L_\varphi$, which grows as the wire is cooled. If $L_\varphi<\ell_b$, the incoherent formula applies and Ohm's law returns. A wire that becomes *more* resistive on cooling, with large fluctuations from sample to sample, therefore shows localization. With several occupied subbands the localization length is longer, roughly in proportion to their number.
+""")
+# <<< added: real-world problem
 
 md(r"""
 ## 9. Exercises
@@ -438,6 +533,7 @@ md(r"""
 """)
 
 self_test_cell(B, r'''
+checks["real problem: nanowire localization, <ln T> = -L/l_b within 8%"] = abs(slope_w - 1) < 0.08 and R_typ[-1] > 5 * R_ohm[-1]  # added: real-world
 checks["sin^4 sum and disorder variance (SymPy)"] = sym_ok
 checks["clean band -2 cos k and IPR 3/(2(N+1))"] = clean_dev < 1e-12 and ipr_dev < 1e-12
 checks["sparse shift-invert equals tridiagonal window"] = len(ev_t) == 12 and solver_dev < 1e-10

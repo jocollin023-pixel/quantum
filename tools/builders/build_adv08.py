@@ -451,6 +451,51 @@ fig.tight_layout()
 plt.show()
 ''')
 
+# >>> added: interactive laboratory
+md(r"""
+### 7.1 Interactive parameter laboratory: four measures of a noisy entangled pair
+
+Start with $\cos\alpha|00\rangle+\sin\alpha|11\rangle$ and add noise: white noise (fraction $1-p$), dephasing of one qubit, and amplitude damping of one qubit. Shown: concurrence, negativity, the largest CHSH value (Horodecki formula; classical limit 2) and the entropy of the pair. Parameters: $\alpha$, $p$ and both noise strengths.
+
+**Experiments:** (1) With $\alpha=45^\circ$ and white noise only, find the $p$ below which CHSH is not violated and the $p$ below which entanglement vanishes. Why are they different? (2) Does a weakly entangled *pure* state violate CHSH? (3) Compare dephasing and white noise. Which one never destroys entanglement completely for strength below 1?
+Move the sliders and predict the change *before* you release the mouse. Without `ipywidgets` the cell runs once with the default values.
+""")
+
+code(r'''
+def lab_noisy_pair(alpha_deg=45, p_signal=0.9, dephasing=0.0, damping=0.0):
+    paulis = [np.array([[0, 1], [1, 0]], complex), np.array([[0, -1j], [1j, 0]]), np.diag([1.0 + 0j, -1])]
+    def state(p):
+        al = np.deg2rad(alpha_deg); psi = np.array([np.cos(al), 0, 0, np.sin(al)], complex)
+        rho = p * np.outer(psi, psi) + (1 - p) * np.eye(4) / 4; e = np.eye(2)
+        rho = (1 - dephasing / 2) * rho + dephasing / 2 * np.kron(e, paulis[2]) @ rho @ np.kron(e, paulis[2])
+        ks = [np.kron(e, np.diag([1, np.sqrt(1 - damping)])), np.kron(e, np.array([[0, np.sqrt(damping)], [0, 0]]))]
+        return sum(k @ rho @ k.T for k in ks)
+    def measures(rho):
+        yy = np.kron(paulis[1], paulis[1]); lam = np.sqrt(np.maximum(np.sort(np.linalg.eigvals(rho @ yy @ rho.conj() @ yy).real)[::-1], 0))
+        pt = rho.reshape(2, 2, 2, 2).transpose(0, 3, 2, 1).reshape(4, 4); neg = -np.minimum(np.linalg.eigvalsh(pt), 0).sum()
+        t = np.array([[np.trace(rho @ np.kron(a, b)).real for b in paulis] for a in paulis]); m = np.sort(np.linalg.eigvalsh(t.T @ t))
+        w = np.linalg.eigvalsh(rho); w = w[w > 1e-14]
+        return max(0, lam[0] - lam[1:].sum()), neg, 2 * np.sqrt(max(m[1] + m[2], 0)), -(w * np.log2(w)).sum()
+    ps = np.linspace(0, 1, 80); curve = np.array([measures(state(q)) for q in ps]); now = measures(state(p_signal))
+    fig, ax = plt.subplots(1, 2, figsize=(11, 3.9))
+    ax[0].plot(ps, curve[:, 0], label="concurrence"); ax[0].plot(ps, 2 * curve[:, 1], "--", label="2 × negativity"); ax[0].plot(ps, curve[:, 2] / 2, label="CHSH / 2")
+    ax[0].axhline(1, color="k", ls=":", lw=0.8); ax[0].axvline(p_signal, color="r", lw=0.8); ax[0].set(xlabel="signal fraction $p$", ylim=(0, 1.5)); ax[0].legend(fontsize=8)
+    im = ax[1].imshow(state(p_signal).real, cmap="RdBu", vmin=-0.6, vmax=0.6); fig.colorbar(im, ax=ax[1]); lab = ["00", "01", "10", "11"]
+    ax[1].set_xticks(range(4), lab); ax[1].set_yticks(range(4), lab); ax[1].grid(False); ax[1].set_title("density matrix (real part)"); plt.tight_layout(); plt.show()
+    print(f"concurrence {now[0]:.4f}, negativity {now[1]:.4f}, CHSH {now[2]:.4f} ({'violates' if now[2] > 2 + 1e-9 else 'satisfies'} the classical bound 2), entropy {now[3]:.3f} bits")
+
+try:
+    import ipywidgets as widgets
+    widgets.interact(lab_noisy_pair, alpha_deg=widgets.IntSlider(value=45, min=0, max=90, step=1, continuous_update=False),
+                     p_signal=widgets.FloatSlider(value=0.9, min=0.0, max=1.0, step=0.01, continuous_update=False),
+                     dephasing=widgets.FloatSlider(value=0.0, min=0.0, max=1.0, step=0.02, continuous_update=False),
+                     damping=widgets.FloatSlider(value=0.0, min=0.0, max=1.0, step=0.02, continuous_update=False))
+except ImportError:
+    print("ipywidgets not installed: static example.")
+    lab_noisy_pair()
+''')
+# <<< added: interactive laboratory
+
 md(r"""
 ## 8. Physical interpretation
 
@@ -463,6 +508,63 @@ At criticality, $S(\ell)$ grows logarithmically with a universal prefactor $c/3$
 
 **Monogamy.** In the Heisenberg chain each spin is entangled only with its nearest neighbours ($C_\text{nn}\approx0.39$, $C_\text{nnn}=0$), even though correlations decay only as a power law. Entanglement is shared: the Coffman–Kundu–Wootters inequality $C_{12}^2+C_{13}^2\leq C_{1(23)}^2$ limits how much one spin can be entangled with several others.
 """)
+
+# >>> added: real-world problem
+md(r"""
+### 8.1 Real-world problem: how far can entanglement travel in an optical fibre?
+
+**Problem.** A source in the middle of a telecom fibre sends one photon of each entangled pair to Alice and the other to Bob. The fibre loses 0.2 dB/km. At which distance is the entanglement no longer *detectable*, no longer *nonlocal* (CHSH), or no longer useful for a secret key?
+
+**Model.** A lost photon does not spoil the state: only coincidences are kept. The enemy is the *accidental* coincidence, for example between a real photon and a dark count. With pair rate $\mu$, transmission and detector efficiency $\eta$ on each side, dark-count rate $d$ and coincidence window $\tau_w$,
+$$C=\mu\eta^2,\qquad A=(\mu\eta+d)^2\tau_w .$$
+Accidentals are uncorrelated, so the state in the coincidence basis is a Werner state (§4.1) with $p=V_0\,C/(C+A)$, where $V_0$ is the intrinsic visibility of the source. For this state: entangled if $p>\tfrac13$, CHSH violated if $p>1/\sqrt2$, and a secret key (one-way BB84-type protocol) if $1-2h_2\!\left(\tfrac{1-p}2\right)>0$, with the binary entropy $h_2$. The numbers used, $\mu=10^7$/s, detector efficiency 0.8, $d=100$/s, $\tau_w=1$ ns, $V_0=0.98$, are typical assumptions, not data of a specific experiment.
+""")
+
+code(r'''
+from scipy.optimize import brentq as brentq_link
+
+mu_src, eff_det, dark_det, win_c, V_src, loss_db = 1e7, 0.8, 100.0, 1e-9, 0.98, 0.2
+
+def link(L_km, dark=dark_det, mu=mu_src):
+    """Signal fraction p and coincidence rate (1/s) for Alice and Bob separated by L_km (source in the middle)."""
+    eta = eff_det * 10 ** (-loss_db * L_km / 2 / 10)
+    good, acc_c = mu * eta**2, (mu * eta + dark) ** 2 * win_c
+    return V_src * good / (good + acc_c), good + acc_c
+
+pauli_l = np.array([[[0, 1], [1, 0]], [[0, -1j], [1j, 0]], [[1, 0], [0, -1]]], complex)
+bell_l = np.array([0, 1, -1, 0]) / np.sqrt(2)
+
+def werner_measures(p):
+    """Concurrence and maximal CHSH value from the density matrix itself."""
+    rho_w = p * np.outer(bell_l, bell_l) + (1 - p) * np.eye(4) / 4; yy_l = np.kron(pauli_l[1], pauli_l[1])
+    lam_w = np.sqrt(np.maximum(np.sort(np.linalg.eigvals(rho_w @ yy_l @ rho_w.conj() @ yy_l).real)[::-1], 0))
+    corr_w = np.array([[np.trace(rho_w @ np.kron(a_, b_)).real for b_ in pauli_l] for a_ in pauli_l])
+    top2 = np.sort(np.linalg.eigvalsh(corr_w.T @ corr_w))[1:]
+    return max(0.0, lam_w[0] - lam_w[1:].sum()), 2 * np.sqrt(top2.sum())
+
+def key_fraction(p):
+    q_err = (1 - p) / 2
+    return 1 + 2 * (q_err * np.log2(q_err) + (1 - q_err) * np.log2(1 - q_err))
+
+print("distance (km)   coincidences (1/s)   signal fraction p   concurrence   CHSH    key rate (bit/s)")
+for L_km in (0, 100, 200, 300, 400, 500):
+    p_l, rate_l = link(L_km); c_l, s_l = werner_measures(p_l)
+    print(f"{L_km:10d}   {rate_l:18.3g}   {p_l:17.3f}   {c_l:11.3f}   {s_l:5.3f}   {max(0, key_fraction(p_l)) * rate_l / 2:14.3g}")
+limits_l = {"secret key": brentq_link(lambda x: key_fraction(link(x)[0]), 50, 800), "CHSH violation": brentq_link(lambda x: werner_measures(link(x)[0])[1] - 2, 50, 800),
+            "entanglement": brentq_link(lambda x: link(x)[0] - 1 / 3, 50, 900)}
+for name_l, lim in limits_l.items():
+    print(f"limit for {name_l:15s}: {lim:5.0f} km, coincidence rate there {link(lim)[1]:.2g} per second")
+better = brentq_link(lambda x: key_fraction(link(x, dark=1.0)[0]), 50, 1200)
+print(f"with 1 dark count per second (superconducting detectors) the key limit moves to {better:.0f} km")
+sat_l = [link(100, mu=m_)[0] for m_ in (1e7, 1e8, 1e9)]
+print("brighter source at 100 km, p for 1e7, 1e8, 1e9 pairs/s:", np.round(sat_l, 3))
+''')
+
+md(r"""
+**Conclusion.** Loss alone does not reduce the *quality* of the entanglement: up to 300 km the signal fraction stays at 0.97. The quality collapses only when the signal sinks to the level of the dark counts, and then the three limits follow within about 50 km of each other: first the key (551 km), then the CHSH violation (562 km), and finally the entanglement itself (601 km). The *rate* is the more serious limit. At 300 km there are only 6 coincidences per second, and at 500 km fewer than three
+per hour. Better detectors extend the reach, but the exponential loss remains. A brighter source does not help beyond a point, because uncorrelated photons from different pairs then coincide by accident ($p=0.49$ at $10^9$ pairs/s). This is why satellites, whose loss is not exponential in distance, and quantum repeaters are being developed. The key formula applies to ideal, infinitely long protocols; real rates are lower.
+""")
+# <<< added: real-world problem
 
 md(r"""
 ## 9. Exercises
@@ -527,6 +629,7 @@ md(r"""
 """)
 
 self_test_cell(B, r'''
+checks["real problem: entanglement distribution (key < CHSH < entanglement distance, S = 2 sqrt(2) p)"] = limits_l["secret key"] < limits_l["CHSH violation"] < limits_l["entanglement"] and abs(werner_measures(0.8)[1] - 2 * np.sqrt(2) * 0.8) < 1e-12 and abs(werner_measures(0.8)[0] - 0.7) < 1e-9  # added: real-world
 checks["SymPy: Werner PT eigenvalues and concurrence (3p-1)/2"] = sym_ok
 checks["partial trace: einsum = reshape = loop; trace 1, Hermitian, positive"] = ptrace_ok
 checks["Bell ln 2, GHZ, W, product; pure-state C and E formulas"] = std_ok

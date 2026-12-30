@@ -339,6 +339,46 @@ except ImportError:
     explore()
 ''')
 
+# >>> added: interactive laboratory
+md(r"""
+### 7.2 Interactive parameter laboratory: edge states under your control
+
+An open SSH chain with intracell hopping $v$, intercell hopping $w$, random bond disorder and a staggered on-site energy $\pm m$. The two states closest to zero energy are drawn. Parameters: $v$, $w$, number of cells, bond disorder and $m$.
+
+**Experiments:** (1) Move $v$ through $w$: when do the zero modes appear? (2) In the topological phase, shorten the chain. How does the splitting depend on the length? (3) Add bond disorder, then the staggered energy. Which one moves the edge states away from zero, and which symmetry explains this?
+Move the sliders and predict the change *before* you release the mouse. Without `ipywidgets` the cell runs once with the default values.
+""")
+
+code(r'''
+def lab_ssh(v=0.5, w=1.0, cells=20, bond_disorder=0.0, stagger=0.0):
+    from scipy.linalg import eigh_tridiagonal
+    noise = np.random.default_rng(1).uniform(-0.5, 0.5, 2 * cells - 1)
+    def chain(vv):
+        hop = np.where(np.arange(2 * cells - 1) % 2 == 0, vv, w) + bond_disorder * noise
+        return eigh_tridiagonal(stagger * (-1.0) ** np.arange(2 * cells), hop)
+    vs = np.linspace(0, 2, 60); spec = np.array([chain(x)[0] for x in vs]); e, u = chain(v)
+    fig, ax = plt.subplots(1, 2, figsize=(11, 3.9))
+    ax[0].plot(vs, spec, color="C0", lw=0.6); ax[0].axvline(v, color="r", lw=0.8); ax[0].axvline(w, color="k", ls=":")
+    ax[0].set(xlabel="$v$ (dotted: $v=w$)", ylabel="$E$", title="spectrum of the open chain")
+    for i, c in zip(np.argsort(np.abs(e))[:2], ("C1", "C2")):
+        ax[1].plot(u[:, i] ** 2, "o-", ms=3, lw=0.8, color=c, label=f"$E={e[i]:.2e}$")
+    ax[1].set(xlabel="site", ylabel="$|\\psi|^2$", title="the two states nearest to $E=0$"); ax[1].legend(); plt.tight_layout(); plt.show()
+    near = np.argsort(np.abs(e))[:2]; edge = np.sum(u[:4, near] ** 2) + np.sum(u[-4:, near] ** 2)
+    print(f"bulk gap 2|v-w| = {2 * abs(v - w):.3f}; smallest |E| = {np.abs(e).min():.2e}; weight of the two states on the outer four sites at each end: {edge / 2:.3f}")
+
+try:
+    import ipywidgets as widgets
+    widgets.interact(lab_ssh, v=widgets.FloatSlider(value=0.5, min=0.0, max=2.0, step=0.05, continuous_update=False),
+                     w=widgets.FloatSlider(value=1.0, min=0.1, max=2.0, step=0.05, continuous_update=False),
+                     cells=widgets.IntSlider(value=20, min=4, max=60, step=1, continuous_update=False),
+                     bond_disorder=widgets.FloatSlider(value=0.0, min=0.0, max=1.5, step=0.05, continuous_update=False),
+                     stagger=widgets.FloatSlider(value=0.0, min=0.0, max=1.0, step=0.05, continuous_update=False))
+except ImportError:
+    print("ipywidgets not installed: static example.")
+    lab_ssh()
+''')
+# <<< added: interactive laboratory
+
 md(r"""
 ## 8. Physical interpretation
 
@@ -351,6 +391,68 @@ is the domain-wall soliton, carrying charge $\pm e$ with spin 0 or charge 0 with
 **Symmetry protection.** Zero modes survive any perturbation that respects chiral symmetry and keeps the bulk gap open: hopping disorder, bond-length fluctuations, smooth deformations. A sublattice-dependent potential
 breaks the symmetry, and with it the quantization. This is the logic of the periodic table of topological insulators (Altland–Zirnbauer classes).
 """)
+
+# >>> added: real-world problem
+md(r"""
+### 8.1 Real-world problem: solitons in polyacetylene
+
+**Problem.** The SSH model was invented for a plastic: *trans*-polyacetylene, (CH)$_x$. Undoped, it is a semiconductor with an optical gap of about 1.4–1.8 eV. Light doping creates a new absorption band in the *middle* of the gap. Explain it, and compute the energy needed to create the defect.
+
+**Model (Su, Schrieffer and Heeger, 1979).** The atom positions $u_n$ change the hopping: $t_{n,n+1}=t_0-\alpha(u_{n+1}-u_n)$, at the elastic cost $\tfrac K2\sum(u_{n+1}-u_n)^2$. The parameters are $t_0=2.5$ eV, $\alpha=4.1$ eV/Å and $K=21$ eV/Å$^2$.
+1. Minimize the total energy of a perfectly dimerized ring, $u_n=(-1)^nu_0$. This gives $u_0$ and the gap.
+2. A ring with an *odd* number of atoms must contain a domain wall, $u_n=(-1)^nu_0\tanh[(n-n_0)/\xi]$. Minimize over $\xi$.
+3. The creation energy is the difference from a perfect chain of the same length (interpolated between even rings). The continuum theory predicts $2\Delta/\pi$, with $2\Delta$ the gap.
+""")
+
+code(r'''
+from scipy.optimize import minimize_scalar
+
+t0_pa, al_pa, K_pa = 2.5, 4.1, 21.0                                         # eV, eV/A, eV/A^2
+
+def ring_energy(u_disp, full=False):
+    """Total energy (eV) of a (CH) ring with displacements u_disp (A), one pi electron per atom."""
+    nat = len(u_disp); du_ = np.roll(u_disp, -1) - u_disp; hop = t0_pa - al_pa * du_
+    Hring = np.zeros((nat, nat)); idx = np.arange(nat)
+    Hring[idx, (idx + 1) % nat] = -hop; Hring[(idx + 1) % nat, idx] = -hop
+    occ = np.zeros(nat); occ[: nat // 2] = 2
+    if nat % 2:
+        occ[nat // 2] = 1                                                   # the unpaired electron of an odd ring
+    if full:
+        ev_, vec_ = np.linalg.eigh(Hring)
+        return occ @ ev_ + K_pa / 2 * np.sum(du_**2), ev_, vec_
+    return occ @ np.linalg.eigvalsh(Hring) + K_pa / 2 * np.sum(du_**2)
+
+nat_e = 202                                                                 # N = 4n + 2: closed shell
+dimer = lambda nat, u0: u0 * (-1.0) ** np.arange(nat)
+opt_u = minimize_scalar(lambda q: ring_energy(dimer(nat_e, q)), bounds=(0.005, 0.1), method="bounded", options=dict(xatol=1e-7))
+u0_pa = opt_u.x
+ev_dim = ring_energy(dimer(nat_e, u0_pa), full=True)[1]
+gap_pa = ev_dim[nat_e // 2] - ev_dim[nat_e // 2 - 1]
+print(f"dimerization u0 = {u0_pa:.4f} A, gap = {gap_pa:.3f} eV (8 alpha u0 = {8 * al_pa * u0_pa:.3f} eV)")
+print(f"energy gained by dimerization: {(ring_energy(np.zeros(nat_e)) - opt_u.fun) / nat_e * 1e3:.2f} meV per atom")
+
+nat_o = nat_e - 1
+wall = lambda xi: u0_pa * (-1.0) ** np.arange(nat_o) * np.tanh((np.arange(nat_o) - nat_o // 2) / xi)
+opt_xi = minimize_scalar(lambda q: ring_energy(wall(q)), bounds=(1.0, 20.0), method="bounded", options=dict(xatol=1e-4))
+xi_pa = opt_xi.x
+e_perfect = opt_u.fun * nat_o / nat_e
+E_soliton = opt_xi.fun - e_perfect
+_, ev_sol, vec_sol = ring_energy(wall(xi_pa), full=True)
+mid_pa = nat_o // 2; dens_pa = vec_sol[:, mid_pa] ** 2
+odd_share = min(dens_pa[::2].sum(), dens_pa[1::2].sum())
+print(f"soliton: half-width xi = {xi_pa:.2f} atoms, creation energy {E_soliton:.3f} eV (continuum theory 2 Delta/pi = {gap_pa / np.pi:.3f} eV)")
+print(f"mid-gap level at {ev_sol[mid_pa]:+.4f} eV; neighbours at {ev_sol[mid_pa - 1]:+.3f} and {ev_sol[mid_pa + 1]:+.3f} eV; weight on the minority sublattice {odd_share:.1e}")
+fig_pa, ax_pa = plt.subplots(1, 2, figsize=(11, 3.6)); site_pa = np.arange(nat_o) - mid_pa
+ax_pa[0].plot(site_pa, (-1.0) ** np.arange(nat_o) * wall(xi_pa), label="$(-1)^nu_n$ (A)"); ax_pa[0].plot(site_pa, dens_pa, label="mid-gap state $|\\psi_n|^2$"); ax_pa[0].set(xlabel="atom", xlim=(-40, 40)); ax_pa[0].legend()
+xi_scan = np.linspace(2, 16, 25); ax_pa[1].plot(xi_scan, [ring_energy(wall(q)) - e_perfect for q in xi_scan]); ax_pa[1].plot(xi_pa, E_soliton, "ro")
+ax_pa[1].set(xlabel="wall half-width $\\xi$ (atoms)", ylabel="creation energy (eV)"); plt.tight_layout(); plt.show()
+''')
+
+md(r"""
+**Conclusion.** The dimerization ($u_0=0.04$ Å) opens a gap of 1.31 eV, at the lower end of the measured range. A domain wall between the two dimerization patterns costs only 0.41 eV, less than half of the gap: it is cheaper to create a soliton than to put an extra electron into the conduction band. Dopant electrons or holes therefore enter solitons, whose level lies exactly in the middle of the gap, and this produces the mid-gap absorption.
+The state is spread over about 15 atoms and lives on one sublattice only, like the edge states of §5.3; it is the same topological zero mode, bound to a wall instead of an end. A neutral soliton has spin ½ but no charge, and a charged one has charge $\pm e$ but no spin. The model neglects electron–electron repulsion and the coupling between chains, which change the numbers but not this counting.
+""")
+# <<< added: real-world problem
 
 md(r"""
 ## 9. Exercises
@@ -408,6 +510,7 @@ md(r"""
 """)
 
 self_test_cell(B, r'''
+checks["real problem: polyacetylene soliton (mid-gap level, one sublattice, energy near 2 Delta/pi)"] = abs(ev_sol[mid_pa]) < 0.01 and odd_share < 1e-3 and abs(E_soliton / (gap_pa / np.pi) - 1) < 0.1 and 5 < xi_pa < 10  # added: real-world
 checks["SymPy: bands, chiral symmetry, argument principle"] = sym_ok
 checks["periodic chain equals Bloch bands"] = bulk_dev < 1e-12
 checks["chiral symmetry in real space"] = chiral_dev == 0

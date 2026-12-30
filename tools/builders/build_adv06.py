@@ -424,6 +424,53 @@ fig.tight_layout()
 plt.show()
 ''')
 
+# >>> added: interactive laboratory
+md(r"""
+### 7.1 Interactive parameter laboratory: magnetization and susceptibility of a spin ring
+
+Full diagonalization of the ring $H=\sum_j[1+(-1)^j\delta]\left(S^x_jS^x_{j+1}+S^y_jS^y_{j+1}+\Delta S^z_jS^z_{j+1}\right)-hS^z$ with $J=1$. Parameters: length, anisotropy $\Delta$, bond alternation $\delta$ and temperature.
+
+**Experiments:** (1) At low temperature, count the magnetization steps and find the saturation field for $\Delta=1$. Does it depend on $N$? (2) Turn on the alternation: a plateau at $M=0$ appears. What does its width measure? (3) Set $\Delta=-1$ or below. What is the ground state now? (4) Raise the temperature until the steps disappear. Which energy scale controls this?
+Move the sliders and predict the change *before* you release the mouse. Without `ipywidgets` the cell runs once with the default values.
+""")
+
+code(r'''
+def lab_spin_ring(sites=8, anisotropy=1.0, alternation=0.0, temperature=0.1):
+    states = np.arange(2**sites); up = np.array([bin(s).count("1") for s in states]); ev, mz = [], []
+    for n_up in range(sites // 2 + 1):                                      # blocks with Sz <= 0; the others follow by symmetry
+        st = states[up == n_up]; pos = {s: i for i, s in enumerate(st)}; h = np.zeros((len(st), len(st)))
+        for j in range(sites):
+            jj = (j + 1) % sites; c = 1 + (-1) ** j * alternation
+            for i, s in enumerate(st):
+                if (s >> j & 1) == (s >> jj & 1):
+                    h[i, i] += c * anisotropy / 4
+                else:
+                    h[i, i] -= c * anisotropy / 4; h[pos[s ^ (1 << j) ^ (1 << jj)], i] += c / 2
+        w = np.linalg.eigvalsh(h); m = n_up - sites / 2
+        for sign in ((1,) if m == 0 else (1, -1)):
+            ev.append(w); mz.append(np.full(len(w), sign * m))
+    ev, mz = np.concatenate(ev), np.concatenate(mz)
+    def thermal(field, temp):
+        x = -(ev - field * mz) / temp; p = np.exp(x - x.max()); p /= p.sum(); m1 = p @ mz
+        return m1 / sites, (p @ mz**2 - m1**2) / temp / sites
+    hs = np.linspace(0, 4, 300); ts = np.linspace(0.05, 3, 150); fig, ax = plt.subplots(1, 2, figsize=(11, 3.9))
+    ax[0].plot(hs, [thermal(f, temperature)[0] for f in hs]); ax[0].set(xlabel="field $h/J$", ylabel="magnetization per site", ylim=(-0.01, 0.52), title=f"$k_BT/J={temperature:g}$")
+    chi = [thermal(0, t_)[1] for t_ in ts]; ax[1].plot(ts, chi); ax[1].plot(ts, 0.25 / ts, "k:", label="Curie law"); ax[1].set(xlabel="$k_BT/J$", ylabel="susceptibility per site", ylim=(0, 1.3 * max(max(chi[20:]), 0.05))); ax[1].legend()
+    plt.tight_layout(); plt.show()
+    e0 = ev.min(); print(f"ground-state energy per site {e0 / sites:.5f}; its |Sz| = {np.abs(mz[ev < e0 + 1e-9]).max():g}; susceptibility maximum at k_B T/J = {ts[int(np.argmax(chi))]:.2f}")
+
+try:
+    import ipywidgets as widgets
+    widgets.interact(lab_spin_ring, sites=widgets.Dropdown(options=[8, 4, 6, 10], value=8),
+                     anisotropy=widgets.FloatSlider(value=1.0, min=-2.0, max=3.0, step=0.1, continuous_update=False),
+                     alternation=widgets.FloatSlider(value=0.0, min=0.0, max=0.9, step=0.05, continuous_update=False),
+                     temperature=widgets.FloatSlider(value=0.1, min=0.02, max=2.0, step=0.02, continuous_update=False))
+except ImportError:
+    print("ipywidgets not installed: static example.")
+    lab_spin_ring()
+''')
+# <<< added: interactive laboratory
+
 md(r"""
 ## 8. Physical interpretation
 
@@ -438,6 +485,63 @@ free of the sign problem in quantum Monte Carlo.
 
 **Integer vs half-integer spin.** Haldane (1983) predicted that integer-spin chains are gapped. The spin-1 chain has $\Delta_H\approx0.41J$ (White and Huse, 1993), while half-integer chains such as this one are gapless (Lieb–Schultz–Mattis theorem). Research challenge L3 tests this numerically.
 """)
+
+# >>> added: real-world problem
+md(r"""
+### 8.1 Real-world problem: a copper salt that is a Heisenberg chain
+
+**Problem.** In copper pyrazine dinitrate, Cu(C$_4$H$_4$N$_2$)(NO$_3$)$_2$, the Cu$^{2+}$ ions form nearly ideal spin-½ chains. Neutron scattering gives $J=0.90$ meV, and $g=2.13$ along the relevant direction (Hammar et al., *Phys. Rev. B* **59**, 1008, 1999). You plan an experiment: which magnet is needed to polarize the crystal completely, and at which temperature does the susceptibility have its maximum?
+
+**Theory.** Above the saturation field all spins are parallel. One flipped spin (magnon, §4.2) costs $g\mu_BB-J(1-\cos k)$, which vanishes first at $k=\pi$, so $g\mu_BB_s=2J$ *exactly*, for any even ring. For the susceptibility we diagonalize rings with 6–12 spins at zero field. Even and odd effects are small at $k_BT\gtrsim0.5J$, so the maximum converges quickly to the Bonner–Fisher value of the infinite chain, $k_BT_\text{max}=0.641J$.
+""")
+
+code(r'''
+from scipy import constants as SI
+
+def ring_blocks(n_s):
+    """Eigenvalues (units of J) and Sz of the Heisenberg ring, block by block (vectorized over the basis)."""
+    st_all = np.arange(2**n_s); n_up_all = sum((st_all >> j) & 1 for j in range(n_s)); ev_all, sz_all = [], []
+    for nu in range(n_s // 2 + 1):
+        st = st_all[n_up_all == nu]; Hb = np.zeros((len(st), len(st))); col = np.arange(len(st))
+        for j in range(n_s):
+            jn = (j + 1) % n_s; differ = ((st >> j) & 1) != ((st >> jn) & 1)
+            Hb[col, col] += np.where(differ, -0.25, 0.25)
+            Hb[np.searchsorted(st, st[differ] ^ ((1 << j) | (1 << jn))), col[differ]] += 0.5
+        w_b = np.linalg.eigvalsh(Hb); m_b = nu - n_s / 2
+        for sg in ((1,) if m_b == 0 else (1, -1)):
+            ev_all.append(w_b); sz_all.append(np.full(len(w_b), sg * m_b))
+    return np.concatenate(ev_all), np.concatenate(sz_all)
+
+def ring_thermo(levels_r, field, temp):
+    """Magnetization and susceptibility per site (units J, g mu_B = 1)."""
+    e_r, m_r = levels_r; x = -(e_r - field * m_r) / temp; p = np.exp(x - x.max()); p /= p.sum(); m1 = p @ m_r
+    return m1, (p @ m_r**2 - m1**2) / temp
+
+J_cu, g_cu = 0.90e-3 * SI.e, 2.13
+muB_cu = SI.physical_constants["Bohr magneton"][0]
+T_grid = np.linspace(0.4, 1.0, 601); T_peak, h_sat = {}, {}
+for n_s in (6, 8, 10, 12):
+    lev_r = ring_blocks(n_s)
+    T_peak[n_s] = T_grid[np.argmax([ring_thermo(lev_r, 0, t_)[1] for t_ in T_grid])]
+    e_low = {m_: lev_r[0][lev_r[1] == m_].min() for m_ in (n_s / 2, n_s / 2 - 1)}
+    h_sat[n_s] = e_low[n_s / 2] - e_low[n_s / 2 - 1]                        # field where the polarized state becomes the ground state
+    print(f"N = {n_s:2d}: k_B T_max/J = {T_peak[n_s]:.3f}, saturation field g mu_B B_s/J = {h_sat[n_s]:.10f}")
+B_sat = 2 * J_cu / (g_cu * muB_cu); T_max_cu = T_peak[12] * J_cu / SI.k
+print(f"\nJ/k_B = {J_cu / SI.k:.1f} K -> saturation field {B_sat:.1f} T, susceptibility maximum at {T_max_cu:.1f} K")
+b_plot = np.linspace(0, 20, 200)
+plt.figure(figsize=(7, 3.7))
+for T_K in (0.5, 2.0, 5.0):
+    plt.plot(b_plot, [2 * ring_thermo(lev_r, g_cu * muB_cu * b / J_cu, SI.k * T_K / J_cu)[0] / 12 for b in b_plot], label=f"{T_K} K")
+plt.axvline(B_sat, color="k", ls=":"); plt.xlabel("magnetic field (T)"); plt.ylabel("magnetization / saturation"); plt.legend(title="ring with 12 spins"); plt.tight_layout(); plt.show()
+m_5K = 2 * ring_thermo(lev_r, 2.0, SI.k * 5.0 / J_cu)[0] / 12
+print(f"at the saturation field and 5 K the magnetization is only {m_5K:.0%} of its maximum")
+''')
+
+md(r"""
+**Conclusion.** A field of 14.6 T saturates the magnetization, so a standard superconducting laboratory magnet is sufficient. This is unusual, and it explains why the compound is a popular model system: typical copper oxides have $J/k_B$ of more than 1 000 K and would need fields of more than a thousand tesla. The susceptibility maximum should appear at 6.7 K, and measuring it gives an independent value of $J$.
+The temperature matters as much as the field. At 5 K the magnetization at $B_s$ is only 69 % of its maximum, so the experiment should run well below 1 K to see the sharp approach to saturation. The steps in the coldest curve are a finite-size effect of the ring with 12 spins; an infinite chain has a smooth curve with infinite slope at $B_s$ for $T\to0$.
+""")
+# <<< added: real-world problem
 
 md(r"""
 ## 9. Exercises
@@ -503,6 +607,7 @@ md(r"""
 """)
 
 self_test_cell(B, r'''
+checks["real problem: Heisenberg chain compound (B_s = 2J/g mu_B exactly, T_max near 0.641 J)"] = all(abs(v - 2) < 1e-10 for v in h_sat.values()) and abs(T_peak[12] - 0.641) < 0.02 and abs(B_sat - 14.6) < 0.1  # added: real-world
 checks["SymPy: N=2 and N=4 spectra, one-magnon energies"] = sym_ok
 checks["full ED = union of S^z blocks; SU(2) ladder; Hermitian"] = block_dev < 1e-12 and ladder_ok and herm_dev == 0 and check_dim == 2**10
 checks["hand Lanczos = eigsh (energy 1e-10, vector overlap); no ghosts with re-orthogonalization"] = lan_err[-1] < 1e-10 and overlap > 1 - 1e-8 and ghosts(theta_ro) == 1 and ghosts(theta_noro) >= 2
