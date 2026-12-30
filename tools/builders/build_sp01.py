@@ -365,6 +365,48 @@ except ImportError:
     explore()
 ''')
 
+# >>> added: interactive laboratory
+md(r"""
+### 7.3 Interactive parameter laboratory: pulses, detuning and inhomogeneous samples
+
+A resonant field rotates a spin about the axis $(\Omega,0,\delta)$ of the rotating frame. Parameters: Rabi frequency $\Omega$, detuning $\delta$, pulse duration, and the spread of detunings in the sample (standard deviation of a Gaussian ensemble).
+
+**Experiments:** (1) Find the duration of a $\pi$ pulse for $\Omega=2$ and $\delta=0$. (2) Set $\delta=\Omega$: what is the largest possible flip probability? (3) Turn on the spread. Why do the oscillations of the *average* decay although each spin evolves unitarily? (4) Which $\Omega$ makes the pulse insensitive to a given spread?
+Move the sliders and predict the change *before* you release the mouse. Without `ipywidgets` the cell runs once with the default values.
+""")
+
+code(r'''
+def lab_pulse(rabi=2.0, detuning=0.0, duration=1.57, spread=0.0):
+    t = np.linspace(0, 20, 600)
+    d = detuning + spread * np.linspace(-3.5, 3.5, 141); w = np.exp(-np.linspace(-3.5, 3.5, 141) ** 2 / 2); w /= w.sum()
+    if spread == 0:
+        d, w = np.array([detuning]), np.array([1.0])
+    def flip(delta, time):
+        om = np.sqrt(rabi**2 + delta**2) + 1e-300
+        return rabi**2 / om**2 * np.sin(om * time / 2) ** 2
+    mean = (w[:, None] * flip(d[:, None], t[None, :])).sum(0)
+    fig, ax = plt.subplots(1, 2, figsize=(11, 3.8))
+    ax[0].plot(t, flip(detuning, t), color="0.7", lw=1, label="single spin"); ax[0].plot(t, mean, label="ensemble average")
+    p_now = (w * flip(d, duration)).sum(); ax[0].plot(duration, p_now, "ro")
+    ax[0].set(xlabel="$t$", ylabel="flip probability", ylim=(0, 1.02)); ax[0].legend(fontsize=8)
+    dd = np.linspace(-12, 12, 800); ax[1].plot(dd, flip(dd, duration)); ax[1].axvline(detuning, color="r", lw=0.8)
+    if spread > 0:
+        ax[1].axvspan(detuning - spread, detuning + spread, alpha=0.15)
+    ax[1].set(xlabel="detuning", ylabel="flip probability after the pulse", title="excitation profile"); plt.tight_layout(); plt.show()
+    print(f"flip angle on resonance {rabi * duration / np.pi:.3f} pi; average flip probability {p_now:.4f}")
+
+try:
+    import ipywidgets as widgets
+    widgets.interact(lab_pulse, rabi=widgets.FloatSlider(value=2.0, min=0.1, max=6.0, step=0.1, continuous_update=False),
+                     detuning=widgets.FloatSlider(value=0.0, min=-6.0, max=6.0, step=0.1, continuous_update=False),
+                     duration=widgets.FloatSlider(value=1.57, min=0.0, max=15.0, step=0.01, continuous_update=False),
+                     spread=widgets.FloatSlider(value=0.0, min=0.0, max=3.0, step=0.1, continuous_update=False))
+except ImportError:
+    print("ipywidgets not installed: static example.")
+    lab_pulse()
+''')
+# <<< added: interactive laboratory
+
 md(r"""
 ## 8. Physical interpretation
 
@@ -377,6 +419,58 @@ addressing of qubits. A $\pi$ pulse ($\omega_1t=\pi$) is a NOT gate, and a $\pi/
 **Beyond the ideal.** Real spins dephase through field inhomogeneities ($T_2^*$), interact with their environment ($T_1$, $T_2$), and feel counter-rotating terms. The spin echo (Level 2) undoes
 inhomogeneous dephasing, and open-system dynamics are treated in ADV-07.
 """)
+
+# >>> added: real-world problem
+md(r"""
+### 8.1 Real-world problem: selecting a slice in an MRI scanner
+
+**Problem.** A 3 T MRI scanner must excite the protons in one 5 mm slice of the body and leave the neighbouring tissue untouched. Which carrier frequency, pulse length and peak radio-frequency field $B_1$ are required?
+
+**Method.** A field gradient $G=10$ mT/m makes the Larmor frequency depend on position: $\delta(z)=\gamma Gz$. The slice then corresponds to a frequency band $\Delta f=\gamma G\Delta z/2\pi$. A pulse excites approximately the Fourier transform of its envelope, so a rectangular band needs a sinc-shaped pulse. We use a Hann-windowed sinc of duration $4/\Delta f$, scaled to a flip angle of $90^\circ$ at $z=0$.
+The spin response is *not* linear, so we compute it exactly, as a product of SU(2) rotations (§4.1) at every $z$. A rectangular pulse of the same duration serves as a comparison. Relaxation is neglected, since the pulse is much shorter than $T_1$ and $T_2$.
+""")
+
+code(r'''
+from scipy import constants as SI
+
+gam_p = SI.physical_constants["proton gyromag. ratio"][0]
+B0_mri, G_mri, slice_mri = 3.0, 10e-3, 5e-3
+band_Hz = gam_p * G_mri * slice_mri / (2 * np.pi)
+T_rf = 4 / band_Hz
+
+def slice_profile(envelope, z, T, n=400):
+    """Transverse magnetization |M_xy| after a 90-degree pulse (exact SU(2) products, vectorized in z). Returns profile, peak B1."""
+    tm = (np.arange(n) + 0.5) * T / n; dt = T / n
+    env = envelope(tm - T / 2); omega1 = env * (np.pi / 2) / (env.sum() * dt)          # rad/s, total flip angle pi/2
+    delta = gam_p * G_mri * z
+    a, b = np.ones(z.size, complex), np.zeros(z.size, complex)
+    for w1 in omega1:
+        om = np.sqrt(w1**2 + delta**2) + 1e-30
+        c, s = np.cos(om * dt / 2), np.sin(om * dt / 2)
+        u00, u01 = c - 1j * delta / om * s, -1j * w1 / om * s
+        a, b = u00 * a + u01 * b, u01 * a + np.conj(u00) * b
+    assert np.allclose(abs(a) ** 2 + abs(b) ** 2, 1)
+    return 2 * np.abs(a * b), omega1.max() / gam_p
+
+z_mri = np.linspace(-15e-3, 15e-3, 1201)
+mxy_sinc, B1_sinc = slice_profile(lambda t: np.sinc(band_Hz * t) * np.cos(np.pi * t / T_rf) ** 2, z_mri, T_rf)
+mxy_rect, B1_rect = slice_profile(lambda t: np.ones_like(t), z_mri, T_rf)
+fwhm_mm = {}; outside = {}
+for name_rf, prof_rf in (("sinc", mxy_sinc), ("rectangular", mxy_rect)):
+    fwhm_mm[name_rf] = np.ptp(z_mri[prof_rf > 0.5]) * 1e3
+    outside[name_rf] = prof_rf[np.abs(z_mri) > slice_mri].max()
+print(f"carrier frequency {gam_p * B0_mri / 2 / np.pi / 1e6:.2f} MHz; slice bandwidth {band_Hz:.0f} Hz; pulse length {T_rf * 1e3:.2f} ms")
+for name_rf, b1 in (("sinc", B1_sinc), ("rectangular", B1_rect)):
+    print(f"{name_rf:12s}: peak B1 = {b1 * 1e6:5.2f} uT, slice width (FWHM) {fwhm_mm[name_rf]:.2f} mm, largest signal beyond |z| > 5 mm: {outside[name_rf]:.3f}")
+plt.figure(figsize=(8, 3.5)); plt.plot(z_mri * 1e3, mxy_sinc, label="windowed sinc"); plt.plot(z_mri * 1e3, mxy_rect, label="rectangular", lw=1)
+plt.axvspan(-2.5, 2.5, alpha=0.12); plt.xlabel("position z (mm)"); plt.ylabel("$|M_{xy}|$"); plt.legend(); plt.tight_layout(); plt.show()
+''')
+
+md(r"""
+**Conclusion.** The scanner needs a carrier at 127.7 MHz, a pulse of about 1.9 ms and a peak field of about 12 µT. The windowed sinc excites a slice of 5.5 mm with almost no signal outside (2 %); the 10 % excess width is caused by the short, windowed pulse and can be corrected with a slightly stronger gradient. A rectangular pulse of the same length needs only a quarter of the peak field,
+but its selected slice is too thin and its sidelobes reach 11 % in the neighbouring tissue. The price of a clean slice is therefore radio-frequency power: the peak power scales as $B_1^2$, here a factor of about 16, and heating of the patient limits it. The Fourier picture is only approximate at $90^\circ$, which is why the exact SU(2) calculation is needed.
+""")
+# <<< added: real-world problem
 
 md(r"""
 ## 9. Exercises
@@ -440,6 +534,7 @@ md(r"""
 """)
 
 self_test_cell(B, r'''
+checks["real problem: MRI slice near 5 mm with a clean outside for the sinc pulse"] = abs(fwhm_mm["sinc"] - 5) < 0.6 and outside["sinc"] < 0.03 < outside["rectangular"]  # added: real-world
 checks["SymPy: Pauli product rule"] = alg_ok
 checks["SymPy: (n.sigma)^2 = 1, closed-form exponential, unitary"] = sq == smp.eye(2) and U_z_ok and unit_ok
 checks["closed form = expm (1e-13)"] = max(devs) < 1e-13

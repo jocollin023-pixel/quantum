@@ -391,6 +391,51 @@ except ImportError:
     explore()
 ''')
 
+# >>> added: interactive laboratory
+md(r"""
+### 7.4 Interactive parameter laboratory: two coupled angular momenta in a magnetic field
+
+Levels of $H=A\,\mathbf J_1\cdot\mathbf J_2+B(g_1J_{1z}+g_2J_{2z})$ against $B$. Parameters: $j_1$, $j_2$, the coupling $A$ and the ratio $g_2/g_1$ (with $g_1=1$). The right panel shows $\langle J^2\rangle$ at the marked field for each state.
+
+**Experiments:** (1) At $B=0$, check the multiplets $J=|j_1-j_2|,\dots,j_1+j_2$ and their order for both signs of $A$. (2) Set $g_2/g_1=1$: why are all lines straight, and why does $\langle J^2\rangle$ stay constant? (3) Set $g_2\approx0$ (electron plus nucleus). At which field does $J$ stop being a good quantum number?
+Move the sliders and predict the change *before* you release the mouse. Without `ipywidgets` the cell runs once with the default values.
+""")
+
+code(r'''
+def lab_coupled_spins(j1=0.5, j2=1.5, coupling=1.0, g_ratio=0.0, b_mark=1.0):
+    def ops(j):
+        m = np.arange(j, -j - 1, -1); up = np.diag(np.sqrt(j * (j + 1) - m[1:] * (m[1:] + 1)), 1)
+        return (up + up.T) / 2, (up - up.T) / 2j, np.diag(m)
+    a, b = ops(j1), ops(j2); ia, ib = np.eye(len(a[0])), np.eye(len(b[0]))
+    a = [np.kron(o, ib) for o in a]; b = [np.kron(ia, o) for o in b]
+    dot = sum(p @ q for p, q in zip(a, b)); j_sq = sum((p + q) @ (p + q) for p, q in zip(a, b))
+    m_tot = np.real(np.diag(a[2] + b[2])); zee = a[2] + g_ratio * b[2]
+    fields = np.linspace(0, 5, 120)
+    fig, ax = plt.subplots(1, 2, figsize=(11, 4))
+    for m in np.unique(m_tot):                                              # M is conserved: treat each block separately
+        s = np.ix_(m_tot == m, m_tot == m); col = plt.cm.viridis((m - m_tot.min()) / np.ptp(m_tot))
+        ax[0].plot(fields, [np.linalg.eigvalsh((coupling * dot + f * zee)[s]) for f in fields], color=col, lw=1.3)
+        w, v = np.linalg.eigh((coupling * dot + b_mark * zee)[s])
+        ax[1].scatter(w, np.real(np.einsum("ia,ij,ja->a", v.conj(), j_sq[s], v)), color=col, s=30)
+    for j in np.arange(abs(j1 - j2), j1 + j2 + 1):
+        ax[1].axhline(j * (j + 1), color="0.6", lw=0.8, ls=":")
+    ax[0].axvline(b_mark, color="r", lw=0.8); ax[0].set(xlabel="$B$", ylabel="$E$", title="levels (colour: $M$)")
+    ax[1].set(xlabel="$E$ at the red line", ylabel="$\\langle J^2\\rangle$", title="dotted: $J(J+1)$"); plt.tight_layout(); plt.show()
+    print("zero-field multiplets:", ", ".join(f"J={j:g}: E={coupling / 2 * (j * (j + 1) - j1 * (j1 + 1) - j2 * (j2 + 1)):.3f}" for j in np.arange(abs(j1 - j2), j1 + j2 + 1)))
+
+try:
+    import ipywidgets as widgets
+    widgets.interact(lab_coupled_spins, j1=widgets.Dropdown(options=[0.5, 1.0, 1.5, 2.0], value=0.5),
+                     j2=widgets.Dropdown(options=[0.5, 1.0, 1.5, 2.0, 2.5, 3.5], value=1.5),
+                     coupling=widgets.FloatSlider(value=1.0, min=-2.0, max=2.0, step=0.1, continuous_update=False),
+                     g_ratio=widgets.FloatSlider(value=0.0, min=-1.0, max=2.0, step=0.05, continuous_update=False),
+                     b_mark=widgets.FloatSlider(value=1.0, min=0.0, max=5.0, step=0.1, continuous_update=False))
+except ImportError:
+    print("ipywidgets not installed: static example.")
+    lab_coupled_spins()
+''')
+# <<< added: interactive laboratory
+
 md(r"""
 ## 8. Physical interpretation
 
@@ -403,6 +448,55 @@ D lines and of hydrogen (3D-05).
 **Conventions are physics bookkeeping.** CG phases are not observable by themselves, but consistency is essential: mixing conventions between tables, codes and derivations produces sign errors
 in matrix elements, which then appear as wrong interference terms. Numerical work must state its conventions.
 """)
+
+# >>> added: real-world problem
+md(r"""
+### 8.1 Real-world problem: the 21-cm line of hydrogen
+
+**Problem.** Neutral hydrogen in the Galaxy is mapped with the radio line between the $F=1$ and $F=0$ levels of the ground state. (a) Predict its frequency. (b) A cloud is observed at 1420.026 MHz: how fast does it move? (c) A hydrogen maser uses the same transition as a clock. How well must its magnetic field be controlled for a relative stability of $10^{-13}$?
+
+**Theory.** The coupling is $H=hA\,\mathbf S\cdot\mathbf I$ with the Fermi contact constant. The singlet–triplet splitting is
+$$\nu_0=\frac{4}{3}\,g_e g_p\,\frac{m_e}{m_p}\,\alpha^2\,cR_\infty\left(1+\frac{m_e}{m_p}\right)^{-3}.$$
+In a field, $H$ gains $\mu_B g_eB S_z-g_p\mu_NBI_z$. We diagonalize the $4\times4$ matrix. The "clock" transition $M_F=0\to0$ should shift only quadratically, $\nu_0\sqrt{1+x^2}$ with $x=(g_e\mu_B+g_p\mu_N)B/h\nu_0$ (Breit–Rabi formula).
+""")
+
+code(r'''
+from scipy import constants as SI
+
+g_el = abs(SI.physical_constants["electron g factor"][0]); g_pr = SI.physical_constants["proton g factor"][0]
+muB_Hz = SI.physical_constants["Bohr magneton in Hz/T"][0]; muN_Hz = SI.physical_constants["nuclear magneton in MHz/T"][0] * 1e6
+nu_meas = 1420.405751768e6                                                  # Hz, measured (hydrogen maser)
+nu_pred = 4 / 3 * g_el * g_pr * SI.m_e / SI.m_p * SI.alpha**2 * SI.c * SI.Rydberg / (1 + SI.m_e / SI.m_p) ** 3
+print(f"predicted {nu_pred / 1e6:.3f} MHz, measured {nu_meas / 1e6:.3f} MHz, relative difference {nu_pred / nu_meas - 1:.1e}, wavelength {SI.c / nu_meas * 100:.2f} cm")
+
+nu_cloud = 1420.026e6
+v_cloud = SI.c * (nu_meas - nu_cloud) / nu_meas
+print(f"cloud velocity {v_cloud / 1e3:.1f} km/s (positive: receding)")
+
+s_half = [np.array([[0, 1], [1, 0]]) / 2, np.array([[0, -1j], [1j, 0]]) / 2, np.diag([0.5, -0.5])]
+
+def hyperfine_levels(B_T):
+    """Energies/h in Hz of the hydrogen ground state in a field B (tesla)."""
+    H_hf = nu_meas * sum(np.kron(s, s) for s in s_half)
+    return np.linalg.eigvalsh(H_hf + B_T * (g_el * muB_Hz * np.kron(s_half[2], np.eye(2)) - g_pr * muN_Hz * np.kron(np.eye(2), s_half[2])))
+
+B_clk = 1e-3                                                                # T: large enough to avoid rounding errors
+lev_clk = hyperfine_levels(B_clk)                                           # order: F=0 | 1,-1 | 1,0 | 1,+1
+x_clk = (g_el * muB_Hz + g_pr * muN_Hz) * B_clk / nu_meas
+clock_num, clock_BR = lev_clk[2] - lev_clk[0] - nu_meas, nu_meas * (np.sqrt(1 + x_clk**2) - 1)
+quad_coeff = clock_num / B_clk**2
+print(f"clock shift at 1 mT: diagonalization {clock_num:.1f} Hz, Breit-Rabi {clock_BR:.1f} Hz -> {quad_coeff * 1e-12:.4f} Hz per (uT)^2")
+print(f"field-sensitive transition F=0 -> F=1, M=1: {(lev_clk[3] - lev_clk[0] - nu_meas) / B_clk * 1e-6:.0f} Hz per uT")
+B_work = 0.1e-6
+dB_max = 1e-13 * nu_meas / (2 * quad_coeff * B_work)
+print(f"at a working field of 0.1 uT the field must be constant within {dB_max * 1e9:.2f} nT")
+''')
+
+md(r"""
+**Conclusion.** The theory gives 1420.49 MHz, which agrees with the measurement to 6 parts in $10^5$. The remaining difference is real physics: relativistic and radiative corrections and the structure of the proton. The cloud recedes at 80 km/s, a typical velocity in the rotating Galaxy (the correction for the motion of the Earth is omitted here).
+In the maser, the $M_F=0\to0$ line shifts by only 0.28 Hz per µT$^2$, while the field-sensitive line shifts by 14 kHz per µT. Even so, at a working field of 0.1 µT the field has to be constant within about 2.6 nT, that is, about 1/20 000 of the Earth's field. This explains the several layers of magnetic shielding around such clocks.
+""")
+# <<< added: real-world problem
 
 md(r"""
 ## 9. Exercises
@@ -461,6 +555,7 @@ md(r"""
 """)
 
 self_test_cell(B, r'''
+checks["real problem: 21-cm line within 1e-4 of the measurement, clock shift = Breit-Rabi"] = abs(nu_pred / nu_meas - 1) < 1e-4 and abs(clock_num / clock_BR - 1) < 1e-6  # added: real-world
 checks["commutators and J^2 for j up to 5"] = alg_dev < 1e-13
 checks["dimension count of CG series"] = dim_ok
 checks["multiplets J = |j1-j2| ... j1+j2"] = mult_ok

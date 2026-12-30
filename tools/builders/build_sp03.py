@@ -314,6 +314,45 @@ except ImportError:
     explore(0.0, 5.0)
 ''')
 
+# >>> added: interactive laboratory
+md(r"""
+### 7.2 Interactive parameter laboratory: the magnetic-resonance spectrum of an NV centre
+
+Simulated spectrum (fluorescence against microwave frequency) of $H=D(S_z^2-\tfrac23)+E(S_x^2-S_y^2)+\gamma\mathbf B\cdot\mathbf S$ with $D=2.87$ GHz and $\gamma=28.03$ GHz/T. Parameters: field strength, its angle to the N–V axis, the strain splitting $E$ and the line width.
+
+**Experiments:** (1) At $\theta=0$, read the splitting $2\gamma B$. (2) Rotate the field to $90^\circ$. Why do both lines move up? (3) With $E=5$ MHz, find the smallest field that changes the spectrum visibly. Why does strain make the sensor insensitive to weak fields?
+Move the sliders and predict the change *before* you release the mouse. Without `ipywidgets` the cell runs once with the default values.
+""")
+
+code(r'''
+def lab_nv(b_mT=3.0, theta_deg=20.0, strain=2.0, width=4.0):
+    d0, gam = 2870.0, 28.03                                                 # MHz, MHz/mT
+    sx = np.array([[0, 1, 0], [1, 0, 1], [0, 1, 0]]) / np.sqrt(2); sz = np.diag([1.0, 0, -1])
+    sy = np.array([[0, -1j, 0], [1j, 0, -1j], [0, 1j, 0]]) / np.sqrt(2)
+    def levels(b, th):
+        return np.linalg.eigh(d0 * (sz @ sz - 2 / 3 * np.eye(3)) + strain * (sx @ sx - sy @ sy) + gam * b * (np.cos(th) * sz + np.sin(th) * sx))
+    th = np.deg2rad(theta_deg); w, v = levels(b_mT, th); f = np.linspace(2870 - 420, 2870 + 420, 3000)
+    amp = [sum(abs(v[:, 0].conj() @ s @ v[:, k]) ** 2 for s in (sx, sy)) for k in (1, 2)]
+    sig = 1 - 0.03 * sum(a * (width / 2) ** 2 / ((f - (w[k] - w[0])) ** 2 + (width / 2) ** 2) for a, k in zip(amp, (1, 2)))
+    fig, ax = plt.subplots(1, 2, figsize=(11, 3.8)); ax[0].plot(f, sig)
+    ax[0].set(xlabel="microwave frequency (MHz)", ylabel="fluorescence (relative)", title="simulated ODMR spectrum")
+    bs = np.linspace(0, 12, 80); tr = np.array([(lambda e: (e[1] - e[0], e[2] - e[0]))(levels(b, th)[0]) for b in bs])
+    ax[1].plot(bs, tr); ax[1].axvline(b_mT, color="r", lw=0.8); ax[1].set(xlabel="field (mT)", ylabel="transition frequency (MHz)", title=f"angle {theta_deg:g}°")
+    plt.tight_layout(); plt.show()
+    print(f"dips at {w[1] - w[0]:.2f} and {w[2] - w[0]:.2f} MHz; splitting {w[2] - w[1]:.2f} MHz (2 gamma B cos theta = {2 * gam * b_mT * np.cos(th):.2f})")
+
+try:
+    import ipywidgets as widgets
+    widgets.interact(lab_nv, b_mT=widgets.FloatSlider(value=3.0, min=0.0, max=12.0, step=0.1, continuous_update=False),
+                     theta_deg=widgets.FloatSlider(value=20.0, min=0.0, max=90.0, step=1.0, continuous_update=False),
+                     strain=widgets.FloatSlider(value=2.0, min=0.0, max=15.0, step=0.5, continuous_update=False),
+                     width=widgets.FloatSlider(value=4.0, min=0.5, max=20.0, step=0.5, continuous_update=False))
+except ImportError:
+    print("ipywidgets not installed: static example.")
+    lab_nv()
+''')
+# <<< added: interactive laboratory
+
 md(r"""
 ## 8. Physical interpretation
 
@@ -326,6 +365,58 @@ condensates. Characterizing it requires the full quadrupole tensor.
 **Anticrossings.** Exact level crossings are protected by symmetry (here the axial symmetry, which conserves $m$). Misalignment breaks the symmetry, mixes the levels and opens a gap linear in the
 coupling. The same principle governs the avoided crossings in TD-06 and in molecular spectra.
 """)
+
+# >>> added: real-world problem
+md(r"""
+### 8.1 Real-world problem: measuring a magnetic field with a diamond defect
+
+**Problem.** A diamond with a single NV centre is placed near a magnetic sample. The measured spectrum shows two dips. What are the strength of the field and its angle to the N–V axis?
+
+**Method.** Let $f_1,f_2$ be the two transition frequencies and $b=\gamma B$. Two invariants of the matrix $H$ (without strain) contain all the information. From $\operatorname{tr}H=0$, $\operatorname{tr}H^2$ and $\det H$ one finds
+$$b^2=\frac{f_1^2+f_2^2-f_1f_2-D^2}{3},\qquad \cos^2\theta=\frac13+\frac{\det H+2D^3/27}{D\,b^2},\qquad \det H=e_1e_2e_3,$$
+with $e_1=-(f_1+f_2)/3$, $e_{2}=e_1+f_1$ and $e_3=e_1+f_2$. We *simulate* a noisy spectrum (true field 5 mT at $40^\circ$, 6 MHz line width), fit the two dips, invert the formulas and propagate the fit errors by random sampling.
+""")
+
+code(r'''
+from scipy.optimize import curve_fit
+
+D_sen, gam_sen = 2870.0, 28.03                                              # MHz and MHz/mT
+Sx1 = np.array([[0, 1, 0], [1, 0, 1], [0, 1, 0]]) / np.sqrt(2); Sz1 = np.diag([1.0, 0, -1])
+
+def nv_lines(B_mT, th):
+    e = np.linalg.eigvalsh(D_sen * (Sz1 @ Sz1 - 2 / 3 * np.eye(3)) + gam_sen * B_mT * (np.cos(th) * Sz1 + np.sin(th) * Sx1))
+    return e[1] - e[0], e[2] - e[0]
+
+def invert_nv(f1, f2):
+    """Field (mT) and angle (degrees) from the two transition frequencies (MHz)."""
+    b2 = (f1**2 + f2**2 - f1 * f2 - D_sen**2) / 3
+    e1 = -(f1 + f2) / 3
+    c2 = 1 / 3 + (e1 * (e1 + f1) * (e1 + f2) + 2 * D_sen**3 / 27) / (D_sen * b2)
+    return np.sqrt(b2) / gam_sen, np.degrees(np.arccos(np.sqrt(np.clip(c2, 0, 1))))
+
+two_dips = lambda f, f1, f2, c1, c2, w: 1 - c1 / (1 + ((f - f1) / (w / 2)) ** 2) - c2 / (1 + ((f - f2) / (w / 2)) ** 2)
+B_nv, th_nv = 5.0, 40.0
+f_true = nv_lines(B_nv, np.deg2rad(th_nv))
+inv_test = invert_nv(*f_true)
+rng_nv = np.random.default_rng(37)
+f_mw = np.arange(2650, 3110, 1.0)
+odmr = two_dips(f_mw, *f_true, 0.02, 0.02, 6.0) + 0.001 * rng_nv.standard_normal(f_mw.size)
+fit_nv, cov_nv = curve_fit(two_dips, f_mw, odmr, p0=(f_mw[np.argmin(np.where(f_mw < 2870, odmr, 2))], f_mw[np.argmin(np.where(f_mw > 2870, odmr, 2))], 0.02, 0.02, 5),
+                           sigma=np.full(f_mw.size, 0.001), absolute_sigma=True)
+draws = rng_nv.multivariate_normal(fit_nv[:2], cov_nv[:2, :2], 4000)
+B_mc, th_mc = invert_nv(draws[:, 0], draws[:, 1])
+print(f"exact lines {f_true[0]:.2f}, {f_true[1]:.2f} MHz -> inversion gives {inv_test[0]:.6f} mT, {inv_test[1]:.5f} deg")
+print(f"fitted lines {fit_nv[0]:.2f} +- {np.sqrt(cov_nv[0, 0]):.2f} and {fit_nv[1]:.2f} +- {np.sqrt(cov_nv[1, 1]):.2f} MHz")
+print(f"field {B_mc.mean():.4f} +- {B_mc.std():.4f} mT, angle {th_mc.mean():.2f} +- {th_mc.std():.2f} deg   (true: {B_nv} mT, {th_nv} deg)")
+plt.figure(figsize=(8, 3.3)); plt.plot(f_mw, odmr, ".", ms=3, label="simulated data"); plt.plot(f_mw, two_dips(f_mw, *fit_nv), label="fit")
+plt.xlabel("microwave frequency (MHz)"); plt.ylabel("fluorescence"); plt.legend(); plt.tight_layout(); plt.show()
+''')
+
+md(r"""
+**Conclusion.** The two line positions determine both the strength and the direction of the field relative to the N–V axis. With 0.1 % noise per point the fit locates the lines within 0.1 MHz, which gives the field within about 0.02 mT and the angle within about 0.2°, in agreement with the values used in the simulation. The azimuth around the axis remains unknown; real vector magnetometers combine the four
+possible N–V orientations in the crystal. Two limits matter in practice. Strain adds a splitting that mimics a weak field. A strong transverse field mixes the spin states and reduces the fluorescence contrast. The simulation includes neither.
+""")
+# <<< added: real-world problem
 
 md(r"""
 ## 9. Exercises
@@ -382,6 +473,7 @@ md(r"""
 """)
 
 self_test_cell(B, r'''
+checks["real problem: NV magnetometer inversion exact, simulated data within 4 sigma"] = abs(inv_test[0] - B_nv) < 1e-6 and abs(inv_test[1] - th_nv) < 1e-4 and abs(B_mc.mean() - B_nv) < 4 * B_mc.std() and abs(th_mc.mean() - th_nv) < 4 * th_mc.std()  # added: real-world
 checks["SymPy: commutators"] = comm_ok
 checks["SymPy: S^2 = 2"] = S2_s == 2 * smp.eye(3)
 checks["SymPy: S_i^3 = S_i and closed-form d^1"] = cube_ok and d1_ok
