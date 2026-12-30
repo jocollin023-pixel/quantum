@@ -9,6 +9,10 @@ Each notebook is built around **one physical problem** and develops several anal
 Every method comes with its derivation, implementation, verification and a quantitative comparison with the others.
 All notebooks run on an ordinary laptop CPU.
 
+Each notebook also has an **interactive laboratory** (sliders for several parameters, with suggested experiments) and a
+**real-world problem** solved in physical units, from MRI slice selection to quantum-dot colours and alpha decay:
+see the [full list](docs/labs_and_real_problems.md).
+
 ## Quick start
 
 ```bash
@@ -30,7 +34,7 @@ Then open `notebooks/01_foundations/QM-01_infinite_square_well.ipynb`. See [docs
 | [tests/](tests/) | Unit tests for `cqm`; executes every notebook from a fresh kernel |
 | [exercises/](exercises/) | Supplementary problems and (instructor) solutions |
 | [research_projects/](research_projects/) | Research-project guidelines and report templates |
-| [docs/](docs/) | Installation, student guide, instructor guide |
+| [docs/](docs/) | Installation, student guide, instructor guide, list of laboratories and real-world problems |
 | [environment/](environment/) | `requirements.txt` and `environment.yml` |
 
 ## Notebook index and development status
@@ -85,6 +89,7 @@ The two order changes (3D-05 after SP-02; ADV-08 before ADV-07) are explained in
 ```bash
 pip install -e .                 # makes the cqm helper package importable
 pytest tests/test_cqm.py         # helper-library unit tests
+pytest tests/test_labs.py        # call every interactive laboratory at all slider limits (~1 min)
 pytest tests/test_solutions.py   # run and check all worked problem-set solutions (~25 s)
 pytest -m notebooks              # execute every notebook from a fresh kernel (Stage 4 validation, ~8 min)
 ```

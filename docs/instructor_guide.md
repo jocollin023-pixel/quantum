@@ -2,7 +2,7 @@
 
 ## Course design at a glance
 
-* 36 problem-centred notebooks plus 1 optional primer, all developed and validated,, in 8 modules over 16 weeks ([weekly schedule](../syllabus/weekly_schedule.md)).
+* 36 problem-centred notebooks plus 1 optional primer, all developed and validated, in 8 modules over 16 weeks ([weekly schedule](../syllabus/weekly_schedule.md)).
 * Each notebook is self-contained and validated from a fresh kernel (`pytest -m notebooks`).
 * Methods recur across notebooks in a deliberate spiral (see the methods coverage matrix in [course_overview.md](../syllabus/course_overview.md#6-methods-coverage-matrix)).
 
@@ -11,7 +11,8 @@
 | Phase | Suggested use |
 |---|---|
 | Lecture (90 min) | Sections 2–4 on the board; show 1–2 key figures from Section 7. |
-| Lab (2 h) | Students run Section 5 and work through one numerical-investigation exercise in pairs. |
+| Lab (2 h) | Students run Section 5, do the numbered experiments of the interactive laboratory (Section 7) in pairs, and work through one numerical-investigation exercise. |
+| Discussion (20 min) | The real-world problem at the end of Section 8: which approximation limits the answer, and how could it be tested? The [list of all laboratories and problems](labs_and_real_problems.md) helps with the choice. |
 | Homework | Guided mathematical + programming exercises; one Level-1 or Level-2 research challenge per module. |
 
 ## Shortened course

@@ -10,8 +10,8 @@ Every notebook has the same 11 sections, so you always know where to find things
 4. **Analytical derivation**: complete derivations, verified with SymPy where possible.
 5. **Numerical methods**: one subsection per method: foundation → derivation → matrix/discretization → algorithm → advantages/limitations → code → results → verification.
 6. **Comparison of methods**: same physical parameters, same accuracy target, compared on accuracy, cost and memory.
-7. **Visualization**: figures and optional interactive widgets.
-8. **Physical interpretation**: what the numbers mean.
+7. **Visualization**: figures and an **interactive parameter laboratory** with suggested experiments.
+8. **Physical interpretation**: what the numbers mean, and a **real-world problem** solved in physical units.
 9. **Exercises**: basic, guided mathematical, programming, numerical investigation, independent.
 10. **Research challenge**: three levels, from guided reproduction to an open question.
 11. **References**: foundational vs. optional reading.
@@ -20,7 +20,8 @@ Every notebook has the same 11 sections, so you always know where to find things
 
 1. **Before the lab:** read Sections 1–4 with pen and paper. Redo the derivations yourself; do not just read them.
 2. **In the lab:** run the notebook from the top (*Restart & Run All*), then go back through Section 5 cell by cell. Change parameters (grid size, basis size, time step) and predict the effect *before* running the cell.
-3. **After the lab:** do the exercises. Programming exercises should be solved in a *copy* of the notebook, so that the original stays a working reference.
+   Then use the interactive laboratory of Section 7. Write down your prediction before you move a slider, and explain every surprise. (Run the cell first: the sliders need a running kernel and `ipywidgets`.)
+3. **After the lab:** read the real-world problem of Section 8. Before you read its conclusion, list the approximations of the model and decide which one limits the answer. Then do the exercises. Programming exercises should be solved in a *copy* of the notebook, so that the original stays a working reference.
 4. **Always verify.** A plot that "looks right" is not a verification. Check normalization, symmetry, conservation laws, limiting cases and convergence, as the notebooks do.
 
 ## Habits of a computational physicist (what we assess)
