@@ -1,0 +1,294 @@
+project:
+  type: website
+  output-dir: _site
+  render:
+    - index.qmd
+    - engine.qmd
+    - about.qmd
+    - "chapters/*.qmd"
+    - "ch*/*.ipynb"
+    - "lecture_notes_notebooks/*.ipynb"
+
+execute:
+  enabled: false   # use the outputs stored in the notebooks; rebuild them with tools/build_nb.py
+
+website:
+  title: "Quantum Many-Body Simulation"
+  site-url: "https://marcinplodzien.github.io/quantum-many-body-simulation/"
+  repo-url: "https://github.com/MarcinPlodzien/quantum-many-body-simulation"
+  description: "Self-study lecture notes on simulating quantum many-body systems with a matrix-free JAX engine."
+  page-navigation: true
+  navbar:
+    background: primary
+    search: true
+    pinned: true
+    left:
+      - text: "Start here"
+        href: index.qmd
+      - text: "Chapters"
+        menu:
+          - text: "1 · Computational toolbox"
+            href: chapters/ch01_computational_toolbox.qmd
+          - text: "2 · Quantum many-body spin systems with dense matrices"
+            href: chapters/ch02_spin_systems_textbook_way.qmd
+          - text: "3 · The matrix-free engine"
+            href: chapters/ch03_matrix_free_engine.qmd
+          - text: "4 · Digital quantum circuits"
+            href: chapters/ch04_digital_quantum_circuits.qmd
+          - text: "5 · Ground states and unitary dynamics"
+            href: chapters/ch05_ground_states_and_unitary_dynamics.qmd
+          - text: "6 · Open quantum systems"
+            href: chapters/ch06_open_quantum_systems.qmd
+          - text: "7 · Tensor networks"
+            href: chapters/ch07_tensor_networks.qmd
+          - text: "8 · Quantum information protocols"
+            href: chapters/ch08_quantum_information_protocols.qmd
+          - text: "9 · Entanglement and complexity diagnostics"
+            href: chapters/ch09_entanglement_and_complexity.qmd
+          - text: "10 · Quantum metrology protocols"
+            href: chapters/ch10_quantum_metrology_protocols.qmd
+          - text: "11 · Quantum phase transitions"
+            href: chapters/ch11_quantum_phase_transitions.qmd
+          - text: "12 · Quantum communication and cryptography"
+            href: chapters/ch12_quantum_communication_and_cryptography.qmd
+          - text: "13 · Quantum machine learning"
+            href: chapters/ch13_quantum_machine_learning.qmd
+      - text: "The engine"
+        menu:
+          - text: "Building the engine (notebook 08b)"
+            href: ch03_matrix_free_engine/08b_building_quantum_simulator_engine.ipynb
+          - text: "Engine source code"
+            href: engine.qmd
+      - text: "About"
+        href: about.qmd
+    right:
+      - icon: github
+        href: "https://github.com/MarcinPlodzien"
+        aria-label: GitHub
+      - icon: house
+        href: "https://chaos.if.uj.edu.pl/marcinplodzien/"
+        aria-label: Homepage
+  sidebar:
+    logo: assets/qusml_logo.svg
+    style: floating
+    search: true
+    collapse-level: 1
+    contents:
+      - text: "Start here"
+        href: index.qmd
+      - section: "1 · Computational toolbox"
+        href: chapters/ch01_computational_toolbox.qmd
+        contents:
+          - href: ch01_computational_toolbox/00a_free_particle_gaussian_wave_packet.ipynb
+            text: "A first quantum simulation — a free Gaussian wave packet on a ring"
+          - href: ch01_computational_toolbox/00b_first_quantum_simulation_harmonic_oscillator.ipynb
+            text: "A first quantum simulation — the 1D harmonic oscillator"
+          - href: ch01_computational_toolbox/00c_bright_soliton_imaginary_time_nonlinear_schroedinger.ipynb
+            text: "Bright solitons — imaginary-time ground states and real-time dynamics of the nonlinear Schrödinger equation"
+          - href: ch01_computational_toolbox/00d_two_soliton_collisions.ipynb
+            text: "Two-soliton collisions — particle-like scattering in the nonlinear Schrödinger equation"
+          - href: ch01_computational_toolbox/01_jax_from_scratch.ipynb
+            text: "JAX — NumPy that compiles, batches and differentiates"
+          - href: ch01_computational_toolbox/02_einsum_from_scratch.ipynb
+            text: "Index notation and einsum"
+          - href: lecture_notes_notebooks/49_single_excitation_on_a_lattice.ipynb
+            text: "A single excitation on a lattice"
+      - section: "2 · Quantum many-body spin systems with dense matrices"
+        href: chapters/ch02_spin_systems_textbook_way.qmd
+        contents:
+          - href: ch02_spin_systems_textbook_way/03_quantum_many_body_spin_systems.ipynb
+            text: "Quantum many-body spin systems — the textbook (dense-matrix) way"
+          - href: ch02_spin_systems_textbook_way/04_time_evolution_the_textbook_way.ipynb
+            text: "Time evolution with dense matrices — propagators, ODE solvers and Trotterization"
+      - section: "3 · The matrix-free engine"
+        href: chapters/ch03_matrix_free_engine.qmd
+        contents:
+          - href: ch03_matrix_free_engine/05_matrix_free_operators.ipynb
+            text: "Matrix-free operators — acting on a many-body state with einsum"
+          - href: ch03_matrix_free_engine/06_states_observables_entanglement.ipynb
+            text: "States, observables and entanglement"
+          - href: ch03_matrix_free_engine/07_density_matrices_and_quantum_channels.ipynb
+            text: "Density matrices and quantum channels"
+          - href: ch03_matrix_free_engine/08_measurements.ipynb
+            text: "Measurements — Born rule, collapse, sampling and shot noise"
+          - href: ch03_matrix_free_engine/08b_building_quantum_simulator_engine.ipynb
+            text: "Building the quantum simulator engine — every ingredient of the simulator with its mathematics"
+      - section: "4 · Digital quantum circuits"
+        href: chapters/ch04_digital_quantum_circuits.qmd
+        contents:
+          - href: ch04_digital_quantum_circuits/09_quantum_gates_and_circuits.ipynb
+            text: "Quantum gates and circuits — the digital viewpoint"
+          - href: ch04_digital_quantum_circuits/10_random_unitaries_and_random_circuits.ipynb
+            text: "Random unitaries and random circuits"
+      - section: "5 · Ground states and unitary dynamics"
+        href: chapters/ch05_ground_states_and_unitary_dynamics.qmd
+        contents:
+          - href: ch05_ground_states_and_unitary_dynamics/11_hamiltonians_and_ground_states.ipynb
+            text: "Hamiltonians and ground states — from the power method to Lanczos"
+          - href: ch05_ground_states_and_unitary_dynamics/12_tebd_trotter_suzuki.ipynb
+            text: "Time evolution I — TEBD: Trotter–Suzuki evolution of a state vector"
+          - href: ch05_ground_states_and_unitary_dynamics/13_chebyshev_propagation.ipynb
+            text: "Time evolution II — Chebyshev propagation"
+          - href: ch05_ground_states_and_unitary_dynamics/14_krylov_and_integrator_comparison.ipynb
+            text: "Time evolution III — Krylov propagation and the integrator shoot-out"
+          - href: ch05_ground_states_and_unitary_dynamics/15_quench_dynamics_spin_chains.ipynb
+            text: "Quench dynamics in spin chains — light cones, entanglement growth, relaxation"
+      - section: "6 · Open quantum systems"
+        href: chapters/ch06_open_quantum_systems.qmd
+        contents:
+          - href: ch06_open_quantum_systems/16_lindblad_master_equation.ipynb
+            text: "Open quantum systems I — the Lindblad master equation on a density tensor"
+          - href: ch06_open_quantum_systems/17_monte_carlo_wave_function.ipynb
+            text: "Open quantum systems II — quantum trajectories (Monte-Carlo wave function)"
+      - section: "7 · Tensor networks"
+        href: chapters/ch07_tensor_networks.qmd
+        contents:
+          - href: ch07_tensor_networks/18_mps_tebd.ipynb
+            text: "Beyond the state vector — matrix product states, DMRG and TEBD"
+          - href: ch07_tensor_networks/18b_engine_vs_tenpy_cross_check.ipynb
+            text: "Cross-checking the MPS engine against TeNPy — conventions, DMRG and TEBD"
+      - section: "8 · Quantum information protocols"
+        href: chapters/ch08_quantum_information_protocols.qmd
+        contents:
+          - href: ch08_quantum_information_protocols/19_bell_states_and_chsh.ipynb
+            text: "Bell states and the CHSH inequality — violation of local realism in simulated measurements"
+          - href: ch08_quantum_information_protocols/20_quantum_teleportation.ipynb
+            text: "Quantum teleportation — no-cloning, Bell measurement and classical feed-forward"
+          - href: ch08_quantum_information_protocols/21_entanglement_swapping_and_superdense_coding.ipynb
+            text: "Entanglement swapping and superdense coding"
+          - href: ch08_quantum_information_protocols/22_ghz_states_and_decoherence.ipynb
+            text: "GHZ states and decoherence — genuine multipartite entanglement and its fragility"
+          - href: ch08_quantum_information_protocols/23_quantum_state_tomography.ipynb
+            text: "Quantum state tomography — linear inversion, least squares and maximum likelihood"
+          - href: ch08_quantum_information_protocols/24_classical_shadows.ipynb
+            text: "Classical shadows — tomography without the $4^N$ wall"
+      - section: "9 · Entanglement and complexity diagnostics"
+        href: chapters/ch09_entanglement_and_complexity.qmd
+        contents:
+          - href: ch09_entanglement_and_complexity/25_entanglement_negativity.ipynb
+            text: "Entanglement negativity"
+          - href: ch09_entanglement_and_complexity/26_many_body_bell_correlators.ipynb
+            text: "Many-body Bell correlators"
+          - href: ch09_entanglement_and_complexity/27_stabilizer_renyi_entropy.ipynb
+            text: "Stabilizer Renyi entropy: measuring the magic of a quantum state"
+          - href: ch09_entanglement_and_complexity/28_quantum_circuit_complexity.ipynb
+            text: "Quantum circuit complexity — entanglement, magic and spectral statistics of random circuits"
+          - href: lecture_notes_notebooks/48_quantifying_entanglement.ipynb
+            text: "Quantifying entanglement of quantum states"
+      - section: "10 · Quantum metrology protocols"
+        href: chapters/ch10_quantum_metrology_protocols.qmd
+        contents:
+          - href: ch10_quantum_metrology_protocols/29_quantum_fisher_information.ipynb
+            text: "Quantum Fisher information — how fast a quantum state changes under a small parameter shift"
+          - href: ch10_quantum_metrology_protocols/30_qfi_from_the_sld_prepare_encode_estimate.ipynb
+            text: "QFI from the symmetric logarithmic derivative — prepare, encode, estimate"
+          - href: ch10_quantum_metrology_protocols/31_ramsey_interferometry.ipynb
+            text: "Ramsey interferometry — the standard quantum limit, simulated end to end"
+          - href: ch10_quantum_metrology_protocols/32_ghz_interferometry_heisenberg_limit.ipynb
+            text: "GHZ interferometry and the Heisenberg limit — gain, ambiguity, fragility"
+          - href: ch10_quantum_metrology_protocols/33_spin_squeezing_one_axis_twisting.ipynb
+            text: "Spin squeezing by one-axis twisting"
+          - href: ch10_quantum_metrology_protocols/34_oat_to_ghz_full_metrology_protocol.ipynb
+            text: "From one-axis twisting to GHZ — the full metrology protocol"
+          - href: ch10_quantum_metrology_protocols/36_qfi_with_classical_shadows.ipynb
+            text: "Measuring the quantum Fisher information with classical shadows"
+          - href: ch10_quantum_metrology_protocols/37_qfi_particle_loss_and_magic.ipynb
+            text: "Particle loss, magic and encoded probes — the quantum Fisher information of the survivors"
+          - href: ch10_quantum_metrology_protocols/39_qfi_spreading_in_spin_chains.ipynb
+            text: "The spreading of metrological usefulness — quantum Fisher information in quenched spin chains"
+      - section: "11 · Quantum phase transitions"
+        href: chapters/ch11_quantum_phase_transitions.qmd
+        contents:
+          - href: ch11_quantum_phase_transitions/47_quantum_phase_transitions.ipynb
+            text: "Quantum phase transitions — mapping a phase diagram from finite chains"
+      - section: "12 · Quantum communication and cryptography"
+        href: chapters/ch12_quantum_communication_and_cryptography.qmd
+        contents:
+          - href: ch12_quantum_communication_and_cryptography/50_information_entropy_and_noisy_channels.ipynb
+            text: "Information and noisy channels — Shannon entropy, mutual information, channel capacity and error correction"
+          - href: ch12_quantum_communication_and_cryptography/51_secrecy_one_time_pad_and_authentication.ipynb
+            text: "Secrecy — the one-time pad, the key-distribution problem, authentication and privacy amplification"
+          - href: ch12_quantum_communication_and_cryptography/52_quantum_rules_channels_and_capacities.ipynb
+            text: "What quantum mechanics changes — distinguishability, no-cloning, information versus disturbance, monogamy, quantum channels and their capacities"
+          - href: ch12_quantum_communication_and_cryptography/53_quantum_key_distribution.ipynb
+            text: "Quantum key distribution — BB84 end to end, entanglement-based protocols and the secret-key rate"
+          - href: ch12_quantum_communication_and_cryptography/54_noisy_entanglement_distillation_repeaters_certification.ipynb
+            text: "Noisy entanglement as a resource — Werner pairs, twirling, distillation, repeaters and certification"
+      - section: "13 · Quantum machine learning"
+        href: chapters/ch13_quantum_machine_learning.qmd
+        contents:
+          - section: "Foundations: parametrised circuits, gradients, optimisers and noise"
+            contents:
+              - href: ch13_quantum_machine_learning/40_parametrized_gates_and_gradients.ipynb
+                text: "Parametrized gates and gradients — differentiating a quantum circuit four ways"
+              - href: ch13_quantum_machine_learning/41_optimizers.ipynb
+                text: "Optimisers for variational circuits — update rules and a benchmark on GHZ preparation and the Ising chain"
+              - href: ch13_quantum_machine_learning/44_noisy_variational_circuits.ipynb
+                text: "Noisy variational circuits — landscapes, plateaus, training and error mitigation"
+          - section: "Variational quantum eigensolver"
+            contents:
+              - href: ch13_quantum_machine_learning/42a_variational_quantum_eigensolver_hamiltonians_ansatze_training.ipynb
+                text: "The variational quantum eigensolver — spin-chain Hamiltonians, circuit ansätze and training against exact diagonalisation"
+              - href: ch13_quantum_machine_learning/42_variational_quantum_eigensolver.ipynb
+                text: "The variational quantum eigensolver — ground states of spin chains from a trained circuit"
+              - href: ch13_quantum_machine_learning/43_vqe_with_classical_shadows.ipynb
+                text: "VQE with classical shadows — the measurement cost of a variational algorithm"
+          - section: "Quantum autoencoder and unsupervised discovery of phase boundaries"
+            contents:
+              - href: ch13_quantum_machine_learning/45_quantum_autoencoder.ipynb
+                text: "The quantum autoencoder — compressing quantum data with a variational circuit"
+              - href: ch13_quantum_machine_learning/45b_quantum_anomaly_detection_phase_boundaries.ipynb
+                text: "Unsupervised discovery of phase boundaries with a quantum autoencoder"
+          - section: "Variational quantum metrology"
+            contents:
+              - href: ch13_quantum_machine_learning/44b_variational_quantum_metrology.ipynb
+                text: "Variational quantum metrology — optimising probe states and measurements under noise with automatic differentiation"
+          - section: "Quantum approximate optimisation"
+            contents:
+              - href: ch13_quantum_machine_learning/45c_quantum_approximate_optimisation.ipynb
+                text: "The quantum approximate optimisation algorithm — MaxCut and number partitioning on graphs of up to ten vertices"
+          - section: "Quantum kernel methods"
+            contents:
+              - href: ch13_quantum_machine_learning/45d_quantum_kernel_methods_classification.ipynb
+                text: "Quantum kernel methods — classifying data with a quantum feature map and a support vector machine"
+          - section: "Quantum reservoir computing"
+            contents:
+              - href: ch13_quantum_machine_learning/46_quantum_reservoir_computing.ipynb
+                text: "Quantum reservoir computing — many-body dynamics as a machine for time series"
+          - section: "Data re-uploading classifier"
+            contents:
+              - href: ch13_quantum_machine_learning/55_data_reuploading_classifier.ipynb
+                text: "Data re-uploading — a universal quantum classifier from a single qubit"
+          - section: "Physics-inspired machine-learning models"
+            contents:
+              - href: ch13_quantum_machine_learning/56_tensor_networks_for_machine_learning.ipynb
+                text: "Tensor networks as machine-learning models"
+              - href: ch13_quantum_machine_learning/57_mps_born_machine.ipynb
+                text: "The matrix product state Born machine"
+              - href: ch13_quantum_machine_learning/58_tensor_networks_on_quantum_data.ipynb
+                text: "Tensor networks on quantum data"
+      - text: "Engine source code"
+        href: engine.qmd
+  page-footer:
+    border: true
+    left: "© 2026 Marcin Płodzień, PhD"
+    right: >-
+      [Homepage](https://chaos.if.uj.edu.pl/marcinplodzien/) · [Email](mailto:mplodzien@gmail.com) · [ORCID](https://orcid.org/0000-0002-0835-1644) · [Scholar](https://scholar.google.com/citations?user=eC9nCmgAAAAJ&hl=en) · [GitHub](https://github.com/MarcinPlodzien) · [Scopus](https://www.scopus.com/authid/detail.uri?authorId=55031869100) · [WoS](https://www.webofscience.com/wos/author/record/K-7326-2017)
+
+format:
+  html:
+    theme:
+      light: [cosmo, assets/qusml.scss]
+      dark: [darkly, assets/qusml-dark.scss]
+    toc: true
+    toc-depth: 3
+    number-sections: false
+    code-fold: show
+    code-tools: true
+    code-copy: true
+    code-overflow: wrap
+    highlight-style: github
+    html-math-method: mathjax
+    include-after-body: assets/logo-link.html
+    grid:
+      sidebar-width: 340px

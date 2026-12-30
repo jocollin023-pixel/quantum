@@ -1,0 +1,8 @@
+jax>=0.4.30        # for NVIDIA GPUs:  pip install -U "jax[cuda12]"
+numpy
+scipy
+matplotlib
+jupyter
+nbformat
+nbclient
+physics-tenpy      # TeNPy, only for the cross-check notebook 18b (ch07); the engine itself does not need it

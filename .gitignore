@@ -33,3 +33,6 @@ desktop.ini
 # Local scratch output
 scratch/
 *.tmp
+
+# Downloaded wheel files (offline installation)
+
