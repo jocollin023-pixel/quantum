@@ -677,6 +677,54 @@ except ImportError:
     explore()
 ''')
 
+# >>> added: interactive laboratory
+md(r"""
+### 7.7 Interactive parameter laboratory: band structure of an adjustable lattice
+
+Bands of a cosine lattice $V=V_0\cos(2\pi x/a)$ or a rectangular (Kronig–Penney) lattice in the plane-wave basis. Energies are in units of $E_0=\hbar^2(\pi/a)^2/2m$, the free-electron energy at the zone boundary. Parameters: the potential strength, the shape, the barrier fraction
+of the Kronig–Penney lattice and the number of bands.
+
+**Experiments:** (1) For the cosine lattice, compare the first gap with $V_0$ and the second gap with $V_0^2$. (2) For Kronig–Penney, find a barrier fraction at which the *second* gap closes. Why does that happen? (3) How narrow does the lowest band become for deep lattices?
+Move the sliders and predict the change *before* you release the mouse. Without `ipywidgets` the cell runs once with the default values.
+""")
+
+code(r'''
+def bands_pw(V0, shape="cosine", w=0.5, nb=4, nk=61, M=20):
+    """Bands in units of hbar^2 (pi/a)^2/2m for q in [-1, 1] (units of pi/a)."""
+    m = np.arange(-M, M + 1)
+    if shape == "cosine":
+        Vg = {0: 0.0, 1: V0 / 2, -1: V0 / 2}
+    else:                                                       # rectangular barriers of height V0 and width fraction w
+        Vg = {G: V0 * (w if G == 0 else np.sin(np.pi * G * w) / (np.pi * G)) for G in range(-2 * M, 2 * M + 1)}
+    H0 = np.array([[Vg.get(i - j, 0.0) for j in m] for i in m], dtype=float)
+    qs = np.linspace(-1, 1, nk)
+    return qs, np.array([np.linalg.eigvalsh(H0 + np.diag((q + 2.0 * m) ** 2))[:nb] for q in qs])
+
+def lab_bands(V0=2.0, shape="cosine", w=0.5, nb=4):
+    qs, E = bands_pw(V0, shape, w, nb)
+    free = bands_pw(0.0, shape, w, nb)[1]
+    fig, ax = plt.subplots(1, 2, figsize=(11, 4.2), gridspec_kw={"width_ratios": [2, 1]})
+    for i in range(nb):
+        ax[0].plot(qs, E[:, i], color=f"C{i}")
+        ax[0].plot(qs, free[:, i], color="gray", lw=0.8, ls=":")
+    ax[0].set(xlabel="$q$ ($\\pi/a$)", ylabel="$E/E_0$", title=f"{shape} lattice, $V_0={V0:g}E_0$ (dotted: free electron)")
+    gaps = [E[:, i + 1].min() - E[:, i].max() for i in range(nb - 1)]
+    widths = [E[:, i].max() - E[:, i].min() for i in range(nb)]
+    ax[1].bar(range(1, nb + 1), widths, width=0.35, label="band width"); ax[1].bar(np.arange(1, nb) + 0.5, gaps, width=0.35, color="C3", label="gap")
+    ax[1].set(xlabel="band index", title="widths and gaps"); ax[1].legend(fontsize=8)
+    plt.tight_layout(); plt.show()
+    print("gaps (E0):", np.round(gaps, 4), "  lowest band width:", f"{widths[0]:.4f}")
+
+try:
+    import ipywidgets as widgets
+    widgets.interact(lab_bands, V0=widgets.FloatSlider(value=2, min=0, max=30, step=0.1, continuous_update=False), shape=["cosine", "Kronig-Penney"],
+                     w=widgets.FloatSlider(value=0.5, min=0.05, max=0.95, step=0.05, continuous_update=False), nb=widgets.IntSlider(value=4, min=2, max=6))
+except ImportError:
+    print("ipywidgets not installed: static example.")
+    lab_bands()
+''')
+# <<< added: interactive laboratory
+
 md(r"""
 ## 8. Physical interpretation
 
@@ -696,6 +744,47 @@ two faces of the same fact: the Fourier spectrum of the potential controls both 
 The group velocity $v = \hbar^{-1}dE/dk$ vanishes at the zone boundary, where the standing waves form. This is why an applied
 force produces Bloch oscillations instead of unlimited acceleration (a TD extension).
 """)
+
+# >>> added: real-world problem
+md(r"""
+### 8.1 Real-world problem: tunnelling of rubidium atoms in an optical lattice
+
+**Problem.** Two counter-propagating laser beams with $\lambda=1064$ nm trap $^{87}$Rb atoms in a sinusoidal "crystal of light" with period $\lambda/2$. The lattice depth $V_0=s\,E_R$ is set by the laser power, where $E_R=\hbar^2k_L^2/2m$ is the recoil energy. The hopping energy $J$ between neighbouring
+sites controls the superfluid-to-Mott-insulator transition (Greiner et al., 2002). How fast do atoms hop at $s=5,10,20$, and how good is the standard deep-lattice formula
+$J\simeq\frac4{\sqrt\pi}E_Rs^{3/4}e^{-2\sqrt s}$ (Zwerger, 2003)?
+
+**Method.** Plane-wave band structure (§5) of $V=\frac{s}{2}E_R(1-\cos2k_Lx)$. For a cosine band the lowest band width is $4J$.
+""")
+
+code(r'''
+from scipy import constants as C
+
+m_Rb = 86.909180527 * C.atomic_mass
+k_L = 2 * np.pi / 1064e-9
+E_R = C.hbar**2 * k_L**2 / (2 * m_Rb)
+print(f"recoil energy E_R/h = {E_R / C.h / 1e3:.3f} kHz")
+
+def lattice_bands(s_lat, nk=81, M=20):
+    """Bands (units E_R) of V = s_lat E_R sin^2(k_L x), q in units of k_L."""
+    m = np.arange(-M, M + 1)
+    H0 = np.eye(2 * M + 1) * s_lat / 2 - s_lat / 4 * (np.eye(2 * M + 1, k=1) + np.eye(2 * M + 1, k=-1))
+    return np.array([np.linalg.eigvalsh(H0 + np.diag((q + 2 * m) ** 2))[:3] for q in np.linspace(-1, 1, nk)])
+
+rw_J = {}
+print("  s     J/E_R (bands)   J/E_R (formula)   J/h (Hz)   hopping time h/J (ms)   first gap (E_R)")
+for s_lat in (5, 10, 20, 30):
+    E = lattice_bands(s_lat)
+    J = (E[:, 0].max() - E[:, 0].min()) / 4
+    J_f = 4 / np.sqrt(np.pi) * s_lat**0.75 * np.exp(-2 * np.sqrt(s_lat))
+    rw_J[s_lat] = (J, J_f)
+    print(f"{s_lat:4d}   {J:12.5f}   {J_f:14.5f}   {J * E_R / C.h:9.2f}   {1e3 / (J * E_R / C.h):16.1f}   {E[:, 1].min() - E[:, 0].max():14.2f}")
+''')
+
+md(r"""
+**Conclusion.** At $s=10$ atoms hop about 39 times per second. At $s=20$ hopping drops to 5 Hz, and the interactions between atoms win: the superfluid becomes a Mott insulator. The deep-lattice formula overestimates $J$ by 30 % at $s=5$ and by 12 % at $s=20$; it converges to the exact band
+structure as the lattice deepens. Experimentalists therefore calculate $J$ from the band structure, exactly as we did here. The exponential dependence $e^{-2\sqrt s}$ makes laser intensity a very precise tuning knob for $J$.
+""")
+# <<< added: real-world problem
 
 md(r"""
 ## 9. Exercises
@@ -761,6 +850,7 @@ md(r"""
 """)
 
 self_test_cell(B, r'''
+checks["real problem: Rb optical lattice (E_R/h = 2.03 kHz, deep-lattice formula converges)"] = abs(E_R / C.h - 2027.8) < 2 and all(rw_J[s][1] / rw_J[s][0] > 1 for s in rw_J) and rw_J[30][1] / rw_J[30][0] < rw_J[5][1] / rw_J[5][0] < 1.4 and abs(rw_J[10][0] - 0.0192) < 2e-4  # added: real-world
 checks["plane waves = Mathieu characteristic values"] = pw_vs_mathieu < 1e-9
 checks["plane waves: super-exponential convergence (cosine)"] = pw_conv_cos[3] < 1e-10 and gain[1] > gain[0]
 checks["plane waves: M^-3 convergence (Kronig-Penney)"] = bool(np.allclose(p_pw_kp[1:], 3.0, atol=0.1))

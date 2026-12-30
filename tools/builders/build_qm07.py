@@ -734,6 +734,49 @@ except ImportError:
     explore(5)
 ''')
 
+# >>> added: interactive laboratory
+md(r"""
+### 7.5 Interactive parameter laboratory: a quantum bouncing ball
+
+A particle of mass $m$ in a gravitational field $g$ above a mirror. The parameters are the mass (in neutron masses), $g$ and the state $n$. The plot shows $|\psi_n|^2$ against height, with the classical turning point $z_n=E_n/mg$ marked.
+
+**Experiments:** (1) On the Moon ($g=1.62$ m/s²) how much larger are the states? (2) Try a hydrogen atom and an electron. Why has this experiment been done with neutrons? (3) Compare the quantum density with the classical density $\propto1/\sqrt{z_n-z}$ for large $n$.
+Move the sliders and predict the change *before* you release the mouse. Without `ipywidgets` the cell runs once with the default values.
+""")
+
+code(r'''
+from scipy import constants as C
+from scipy.special import airy, ai_zeros
+
+def lab_bouncer(mass_mn=1.0, g=9.81, n=1):
+    m = mass_mn * C.m_n
+    l0 = (C.hbar**2 / (2 * m**2 * g)) ** (1 / 3)                # length scale
+    e0 = m * g * l0
+    an = -ai_zeros(max(n, 1))[0][n - 1]
+    zn = an * l0
+    z = np.linspace(0, zn + 6 * l0, 1500)
+    psi = airy(z / l0 - an)[0]
+    psi /= np.sqrt(np.sum(psi**2) * (z[1] - z[0]))
+    fig, ax = plt.subplots(figsize=(8, 4))
+    ax.plot(z * 1e6, psi**2 / 1e6, label=f"$|\\psi_{{{n}}}|^2$")
+    inside = z < zn * 0.999
+    ax.plot(z[inside] * 1e6, 1 / (2 * np.sqrt(zn * (zn - z[inside]))) / 1e6, "k--", lw=0.9, label="classical")
+    ax.axvline(zn * 1e6, color="r", ls=":", label=f"$z_n={zn * 1e6:.1f}$ um")
+    ax.set(xlabel="height $z$ (um)", ylabel="density (1/um)", title=f"$n={n}$, $E_n={an * e0 / C.e * 1e12:.3g}$ peV", ylim=(0, 1.3 * (psi**2).max() / 1e6)); ax.legend(fontsize=8)
+    plt.tight_layout(); plt.show()
+    print(f"length scale {l0 * 1e6:.2f} um, energy scale {e0 / C.e * 1e12:.3g} peV")
+
+try:
+    import ipywidgets as widgets
+    widgets.interact(lab_bouncer, mass_mn=widgets.FloatLogSlider(value=1.0, base=10, min=-3.3, max=1, step=0.05, continuous_update=False),
+                     g=widgets.FloatSlider(value=9.81, min=0.5, max=25, step=0.01, continuous_update=False),
+                     n=widgets.IntSlider(value=1, min=1, max=25, continuous_update=False))
+except ImportError:
+    print("ipywidgets not installed: static example.")
+    lab_bouncer()
+''')
+# <<< added: interactive laboratory
+
 md(r"""
 ## 8. Physical interpretation
 
@@ -756,6 +799,45 @@ where WKB's phase $\pi$ is exact, combined with a finite distance between the wa
 revivals, because the quadratic part of the phases rephases periodically. This is a purely quantum interference effect
 with no classical counterpart.
 """)
+
+# >>> added: real-world problem
+md(r"""
+### 8.1 Real-world problem: neutrons bouncing in the Earth's gravity
+
+**Problem.** At the Institut Laue–Langevin in Grenoble, ultracold neutrons bounce on a polished glass mirror and occupy the quantum states of the Earth's gravitational field (Nesvizhevsky et al., 2002). The qBounce experiment then drove transitions between these
+states by shaking the mirror (Jenke et al., 2011). Predict (a) the lowest four energies and classical heights, and (b) the mirror frequencies that drive $1\to3$ and $1\to4$.
+
+**Model.** $V=mgz$ for $z>0$ and a hard mirror at $z=0$. This is the linear potential of §4, whose levels are Airy zeros: $E_n=(\hbar^2mg^2/2)^{1/3}|a_n|$. As an independent check, we solve the same problem numerically with finite differences in dimensionless units.
+""")
+
+code(r'''
+import scipy.linalg as sla_n
+from scipy.special import ai_zeros
+
+g_loc = 9.80665
+E_scale = (C.hbar**2 * C.m_n * g_loc**2 / 2) ** (1 / 3)
+l_scale = (C.hbar**2 / (2 * C.m_n**2 * g_loc)) ** (1 / 3)
+E_n = E_scale * -ai_zeros(4)[0]
+z_n = E_n / (C.m_n * g_loc)
+print(f"length scale {l_scale * 1e6:.3f} um, energy scale {E_scale / C.e * 1e12:.4f} peV")
+print(" n    E_n (peV)   z_n (um)")
+for i_n in range(4):
+    print(f"{i_n + 1:2d}   {E_n[i_n] / C.e * 1e12:8.4f}   {z_n[i_n] * 1e6:7.2f}")
+f13, f14 = (E_n[2] - E_n[0]) / C.h, (E_n[3] - E_n[0]) / C.h
+print(f"mirror frequencies: 1->3 at {f13:.1f} Hz, 1->4 at {f14:.1f} Hz")
+# numerical check: -psi'' + xi psi = eps psi on xi > 0, psi(0) = 0
+N_fd, X = 4000, 20.0
+h = X / (N_fd + 1); xi = h * np.arange(1, N_fd + 1)
+eps_fd = sla_n.eigh_tridiagonal(2 / h**2 + xi, np.full(N_fd - 1, -1 / h**2), eigvals_only=True, select="i", select_range=(0, 3))
+fd_dev = np.abs(eps_fd * E_scale - E_n).max() / E_n[0]
+print(f"finite differences vs Airy zeros: max relative deviation {fd_dev:.1e}")
+''')
+
+md(r"""
+**Conclusion.** The lowest state is only 1.41 peV above the mirror, a trillionth of an electronvolt, and yet it reaches 13.7 µm: roughly a fifth of the width of a human hair. The mirror frequencies of a few hundred hertz are audible, so the qBounce experiment drives the transitions with a
+precisely vibrated mirror. Because these are gravity's quantum levels, a tiny deviation from Newton's law at micrometre distances would shift them. That makes the experiment a search for new short-range forces and dark-energy candidates.
+""")
+# <<< added: real-world problem
 
 md(r"""
 ## 9. Exercises
@@ -822,6 +904,7 @@ md(r"""
 """)
 
 self_test_cell(B, r'''
+checks["real problem: neutron gravity states (E1 = 1.41 peV, z1 = 13.7 um, FD = Airy)"] = abs(E_n[0] / C.e * 1e12 - 1.407) < 0.005 and abs(z_n[0] * 1e6 - 13.72) < 0.05 and fd_dev < 1e-4  # added: real-world
 checks["Airy normalization and moments"] = moment_err < 1e-9
 checks["wall-force identity"] = wall_err < 1e-3
 checks["FD below exact, order 2"] = bool(np.all(err_fd < 0) and np.allclose(p_fd, 2.0, atol=0.02))

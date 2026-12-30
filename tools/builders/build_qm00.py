@@ -482,6 +482,54 @@ plt.tight_layout()
 plt.show()
 ''')
 
+# >>> added: interactive laboratory
+md(r"""
+### 7.1 Interactive parameter laboratory: step size, stencil and noise
+
+The error of a finite-difference derivative has a truncation part $\propto h^p$ and a noise part $\propto\epsilon/h^d$ ($d$ = derivative order). Four parameters
+control their competition: the function, the stencil, the point $x_0$ and the noise level $\epsilon$ of the function values.
+
+**Experiments:** (1) Raise the noise from $10^{-16}$ to $10^{-6}$ and watch the optimal step move. (2) Switch from the 3-point to the 5-point stencil: when does the higher order stop helping?
+Move the sliders and predict the change *before* you release the mouse. Without `ipywidgets` the cell runs once with the default values.
+""")
+
+code(r'''
+import numpy as np
+import matplotlib.pyplot as plt
+
+def lab_derivative(func="sin(x)", x0=1.0, stencil="3-point", log10_noise=-16.0):
+    fs = {"sin(x)": (np.sin, lambda x: -np.sin(x)), "exp(x)": (np.exp, np.exp),
+          "1/(1+x^2)": (lambda x: 1 / (1 + x**2), lambda x: (6 * x**2 - 2) / (1 + x**2) ** 3)}
+    f, d2 = fs[func]
+    w = {"3-point": ([1, -2, 1], [-1, 0, 1], 2), "5-point": ([-1/12, 4/3, -5/2, 4/3, -1/12], [-2, -1, 0, 1, 2], 4)}[stencil]
+    rng = np.random.default_rng(0)
+    eps = max(10.0**log10_noise, np.finfo(float).eps)
+    hs = np.logspace(-6, 0, 121)
+    err = []
+    for h in hs:
+        vals = [f(x0 + k * h) + 10.0**log10_noise * rng.standard_normal() for k in w[1]]
+        err.append(abs(np.dot(w[0], vals) / h**2 - d2(x0)) + 1e-18)
+    err = np.array(err)
+    ib = np.argmin(err)
+    fig, ax = plt.subplots(figsize=(7, 4))
+    ax.loglog(hs, err, lw=1)
+    ax.loglog(hs, 4 * eps * abs(f(x0)) / hs**2, "k--", lw=0.8, label="noise $\\sim4\\epsilon|f|/h^2$")
+    ax.loglog(hs, err[-20] * (hs / hs[-20]) ** w[2], "k:", lw=0.8, label=f"truncation $\\propto h^{w[2]}$")
+    ax.plot(hs[ib], err[ib], "ro", label=f"best: h = {hs[ib]:.1e}, error {err[ib]:.1e}")
+    ax.set(xlabel="$h$", ylabel="error of $f''(x_0)$", title=f"{func}, {stencil} stencil, noise $10^{{{log10_noise:.0f}}}$", ylim=(1e-13, 1e3))
+    ax.legend(fontsize=8); plt.show()
+
+try:
+    import ipywidgets as widgets
+    widgets.interact(lab_derivative, func=["sin(x)", "exp(x)", "1/(1+x^2)"], stencil=["3-point", "5-point"],
+                     x0=widgets.FloatSlider(value=1.0, min=-3, max=3, step=0.1, continuous_update=False),
+                     log10_noise=widgets.FloatSlider(value=-16, min=-16, max=-3, step=0.5, continuous_update=False))
+except ImportError:
+    print("ipywidgets not installed: static example.")
+    lab_derivative()
+''')
+# <<< added: interactive laboratory
+
 md(r"""
 ## 8. Physical interpretation
 
@@ -495,6 +543,58 @@ $\epsilon\|\mathsf H\|\propto\epsilon/h^2$ (round-off). The latter explains why 
 **Cost scales.** Choosing the right solver changes the feasible problem size by orders of magnitude. A 1D Schrödinger problem never
 needs a dense matrix. In 2D/3D (3D-01, 3D-03) sparse methods are essential.
 """)
+
+# >>> added: real-world problem
+md(r"""
+### 8.1 Real-world problem: the vibrational frequency of H$_2$ from noisy energies
+
+**Problem.** Quantum-chemistry programs return a molecule's energy $E(R)$ at chosen bond lengths, with noise from the finite convergence threshold of the self-consistent iterations. To obtain the
+vibrational wavenumber, one needs $k=E''(R_e)$ from finite differences and then $\tilde\nu=\frac1{2\pi c}\sqrt{k/\mu}$. *Which displacement $h$ should one use?*
+
+**Model.** We stand in for the electronic-structure program with a Morse potential $E(R)=D_e(1-e^{-a(R-R_e)})^2$ for H$_2$ ($D_e=4.747$ eV, $a=1.9426$ Å$^{-1}$, $R_e=0.7414$ Å), whose exact
+curvature is $k=2D_ea^2$. To the energies we add random noise of $10^{-8}$ Hartree, a typical convergence threshold. The spectroscopic value is $\omega_e=4401.2$ cm$^{-1}$ (Huber and Herzberg, 1979).
+
+**Theory.** Minimizing $\frac{h^2}{12}E''''+\frac{\sqrt6\,\epsilon}{h^2}$ gives $h_\text{opt}=\big(12\sqrt6\,\epsilon/|E''''|\big)^{1/4}$, with $E''''(R_e)=14D_ea^4$ for the Morse potential.
+""")
+
+code(r'''
+from scipy import constants as C
+
+mu_H2 = 1.00782503 / 2 * C.atomic_mass                       # reduced mass of H2, kg
+De_J, a_M, Re = 4.747 * C.e, 1.9426e10, 0.7414e-10            # Morse parameters (SI)
+E_morse = lambda R: De_J * (1 - np.exp(-a_M * (R - Re))) ** 2
+k_exact = 2 * De_J * a_M**2
+to_cm = lambda k: np.sqrt(k / mu_H2) / (2 * np.pi * C.c * 100)
+noise_J = 1e-8 * C.physical_constants["Hartree energy"][0]
+E4 = 14 * De_J * a_M**4
+h_opt = (12 * np.sqrt(6) * noise_J / E4) ** 0.25
+
+rng_h2 = np.random.default_rng(1)
+def nu_fd(h, n_rep=200):
+    """Mean and spread of the wavenumber (cm^-1) from noisy 3-point differences."""
+    vals = []
+    for _ in range(n_rep):
+        e = [E_morse(Re + s * h) + noise_J * rng_h2.standard_normal() for s in (-1, 0, 1)]
+        vals.append(to_cm((e[0] - 2 * e[1] + e[2]) / h**2))
+    return np.mean(vals), np.std(vals)
+
+print(f"exact Morse frequency: {to_cm(k_exact):.2f} cm^-1  (experimental omega_e = 4401.2 cm^-1)")
+print(f"predicted optimal displacement: h = {h_opt * 1e10:.4f} Angstrom")
+print("  h (A)     mean nu (cm^-1)   spread    bias")
+rw_h = {}
+for hA in (0.001, 0.003, h_opt * 1e10, 0.02, 0.05, 0.1):
+    m, sd = nu_fd(hA * 1e-10); rw_h[hA] = (m, sd)
+    print(f"{hA:8.4f}   {m:12.2f}     {sd:7.2f}   {m - to_cm(k_exact):+7.2f}")
+rw_total = {hA: np.hypot(m - to_cm(k_exact), sd) for hA, (m, sd) in rw_h.items()}
+rw_best = min(rw_total, key=rw_total.get)
+print(f"smallest total error at h = {rw_best:.4f} A")
+''')
+
+md(r"""
+**Conclusion.** Too small a step amplifies the $10^{-8}$ Hartree noise into errors of tens of cm$^{-1}$; too large a step adds a truncation bias (about $+48$ cm$^{-1}$ at $0.1$ Å). The predicted optimum of
+$\approx0.01$ Å keeps the error at the level of a wavenumber. That is why quantum-chemistry codes use displacements of about 0.005–0.01 Å for numerical Hessians: the same $h\sim\epsilon^{1/4}$ law as in §5, with an application.
+""")
+# <<< added: real-world problem
 
 md(r"""
 ## 9. Exercises
@@ -552,6 +652,7 @@ md(r"""
 """)
 
 self_test_cell(B, r'''
+checks["real problem: H2 frequency from noisy energies, optimal h near 0.01 A"] = abs(to_cm(k_exact) - 4401.2) < 10 and 0.5 < rw_best / (h_opt * 1e10) < 2 and rw_total[rw_best] < 3  # added: real-world
 checks["machine epsilon"] = (1 + eps / 2 == 1) and (1 + eps != 1)
 checks["5-point weights exact"] = w5 == [smp.Rational(-1, 12), smp.Rational(4, 3), smp.Rational(-5, 2), smp.Rational(4, 3), smp.Rational(-1, 12)]
 checks["vectorized = loop"] = bool(same)

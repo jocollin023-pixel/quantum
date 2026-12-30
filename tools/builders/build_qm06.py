@@ -528,6 +528,51 @@ except ImportError:
     explore()
 ''')
 
+# >>> added: interactive laboratory
+md(r"""
+### 7.4 Interactive parameter laboratory: depth and range of a Gaussian well
+
+The Gaussian well $V=-V_0e^{-x^2/b^2}$ with depth, range and mass as parameters. The left panel shows the bound states; the right panel shows how the levels emerge from the continuum as the depth grows, with your current depth marked.
+
+**Experiments:** (1) Find the depth at which the first *odd* state appears. In 3D this is the threshold for binding an s-wave state (why?). (2) How does this threshold depend on $b$ and the mass?
+Move the sliders and predict the change *before* you release the mouse. Without `ipywidgets` the cell runs once with the default values.
+""")
+
+code(r'''
+import scipy.linalg as sla_lab
+
+def gauss_well(V0, b, m, N=1000, R=12.0):
+    x = np.linspace(-R, R, N); h = x[1] - x[0]
+    E, U = sla_lab.eigh_tridiagonal(1 / (m * h**2) - V0 * np.exp(-(x / b) ** 2), np.full(N - 1, -0.5 / (m * h**2)), select="i", select_range=(0, 5))
+    return x, E, U / np.sqrt(h)
+
+def lab_gaussian(V0=5.0, b=1.0, m=1.0):
+    x, E, U = gauss_well(V0, b, m)
+    bound = np.nonzero(E < 0)[0]
+    fig, ax = plt.subplots(1, 2, figsize=(11, 4))
+    ax[0].plot(x, -V0 * np.exp(-(x / b) ** 2), "k", lw=1)
+    for i in bound:
+        ax[0].plot(x, E[i] + 0.12 * V0 * U[:, i] / np.abs(U[:, i]).max(), color="C0" if i % 2 == 0 else "C3")
+    ax[0].set(xlim=(-6, 6), xlabel="$x$", ylabel="$E$", title=f"{len(bound)} bound states (blue even, red odd)")
+    depths = np.linspace(0.1, max(20, 1.5 * V0), 25)
+    lev = np.array([gauss_well(d, b, m, N=500)[1][:4] for d in depths])
+    for i in range(4):
+        ax[1].plot(depths, np.minimum(lev[:, i], 0), color="C0" if i % 2 == 0 else "C3")
+    ax[1].axvline(V0, color="k", ls=":"); ax[1].set(xlabel="$V_0$", ylabel="$E_n$", title="levels vs depth")
+    plt.tight_layout(); plt.show()
+    print("bound-state energies:", np.round(E[bound], 5), f"  strength m V0 b^2 = {m * V0 * b**2:.2f}")
+
+try:
+    import ipywidgets as widgets
+    widgets.interact(lab_gaussian, V0=widgets.FloatSlider(value=5, min=0.1, max=30, step=0.1, continuous_update=False),
+                     b=widgets.FloatSlider(value=1, min=0.3, max=3, step=0.05, continuous_update=False),
+                     m=widgets.FloatSlider(value=1, min=0.2, max=5, step=0.1, continuous_update=False))
+except ImportError:
+    print("ipywidgets not installed: static example.")
+    lab_gaussian()
+''')
+# <<< added: interactive laboratory
+
 md(r"""
 ## 8. Physical interpretation
 
@@ -544,6 +589,51 @@ cannot resolve the shape of a well much narrower than its own extent.
 they are weakly bound and extended. Numerically they require large domains (cf. QM-02), physically they are very
 sensitive to perturbations, a precursor of the low-energy scattering resonances of SC-03.
 """)
+
+# >>> added: real-world problem
+md(r"""
+### 8.1 Real-world problem: the deuteron, a barely bound nucleus
+
+**Problem.** The deuteron (one proton, one neutron) is bound by only $B=2.2246$ MeV. Assume the nuclear force is a Gaussian well of range $b=1.5$ fm. How deep must it be, and how large is the deuteron?
+
+**Model.** For an s wave, $u(r)=r\psi(r)$ obeys the 1D equation on $r>0$ with $u(0)=0$: this is exactly an *odd* state of the 1D Gaussian well of this notebook. The reduced mass is $\mu=m_pm_n/(m_p+m_n)$, and $\hbar c=197.327$ MeV fm. We tune $V_0$
+with `brentq` until the lowest odd level is at $-B$. Then we compute the matter radius $r_d=\frac12\sqrt{\langle r^2\rangle}$, because each nucleon is at distance $r/2$ from the centre of mass.
+""")
+
+code(r'''
+from scipy import constants as C
+from scipy.optimize import brentq
+import scipy.linalg as sla_d
+
+hbc = C.hbar * C.c / C.e * 1e9                               # hbar c in MeV fm
+mp = C.physical_constants["proton mass energy equivalent in MeV"][0]
+mn = C.physical_constants["neutron mass energy equivalent in MeV"][0]
+mu_d = mp * mn / (mp + mn)                                    # MeV/c^2
+B_d = 2.224566                                                # MeV
+
+def deuteron_state(V0, b=1.5, N=4000, R=40.0):
+    r = np.linspace(R / N, R, N); h = r[1] - r[0]
+    s = hbc**2 / (mu_d * h**2)
+    E, u = sla_d.eigh_tridiagonal(s - V0 * np.exp(-(r / b) ** 2), np.full(N - 1, -0.5 * s), select="i", select_range=(0, 0))
+    return E[0], u[:, 0] / np.sqrt(np.sum(u[:, 0] ** 2) * h), r, h
+
+V0_d = brentq(lambda v: deuteron_state(v)[0] + B_d, 40, 120)
+E_d, u_d, r_d, h_d = deuteron_state(V0_d)
+r_rms = 0.5 * np.sqrt(np.sum(u_d**2 * r_d**2) * h_d)
+kappa = np.sqrt(2 * mu_d * B_d) / hbc
+p_out = np.sum(u_d[r_d > 1.5] ** 2) * h_d
+print(f"required depth V0 = {V0_d:.2f} MeV for range b = 1.5 fm")
+print(f"bound state at {E_d:.4f} MeV; decay length 1/kappa = {1 / kappa:.2f} fm")
+print(f"matter radius r_d = {r_rms:.2f} fm; probability outside r > b: {p_out:.2f}")
+print(f"no second state: next odd level = {sla_d.eigh_tridiagonal(hbc**2 / (mu_d * h_d**2) - V0_d * np.exp(-(r_d / 1.5) ** 2), np.full(len(r_d) - 1, -0.5 * hbc**2 / (mu_d * h_d**2)), eigvals_only=True, select='i', select_range=(1, 1))[0]:.3f} MeV (> 0: unbound)")
+''')
+
+md(r"""
+**Conclusion.** A well 71 MeV deep holds the deuteron with only 2.2 MeV of binding energy: the kinetic energy of confinement almost cancels the attraction. As a result the wave function leaks far outside the force range. Its tail decays over $1/\kappa\approx4.3$ fm, most of the
+probability lies outside $r=b$, and the matter radius comes out at 1.9 fm, close to the accepted value of about 1.97 fm. The deuteron has no bound excited state, consistent with our result that the second odd level is unbound. Nuclear potentials for real applications also
+include a tensor force that mixes in a d-wave of a few per cent.
+""")
+# <<< added: real-world problem
 
 md(r"""
 ## 9. Exercises
@@ -609,6 +699,7 @@ md(r"""
 """)
 
 self_test_cell(B, r'''
+checks["real problem: deuteron depth and size (B = 2.2246 MeV, r_d = 1.8-2.1 fm)"] = abs(E_d + B_d) < 1e-6 and 1.8 < r_rms < 2.1 and 60 < V0_d < 80  # added: real-world
 checks["FD order 2"] = bool(np.allclose(p_fd[1:], 2.0, atol=0.05))
 checks["Numerov order 4"] = bool(np.allclose(p_nu[1:], 4.0, atol=0.1))
 checks["shooting = matrix Numerov"] = shoot_vs_matrix < 1e-9

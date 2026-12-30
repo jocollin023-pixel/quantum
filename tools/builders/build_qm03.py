@@ -764,6 +764,53 @@ except ImportError:
 ''')
 
 # ---------------------------------------------------------------------------
+# >>> added: interactive laboratory
+md(r"""
+### 7.4 Interactive parameter laboratory: a molecular vibration
+
+A harmonic oscillator described by the parameters a spectroscopist uses: wavenumber $\tilde\nu$, reduced mass $\mu$, temperature $T$ and the state $n$. Left: levels with thermal populations. Right: $|\psi_n|^2$ against the classical distribution
+$1/(\pi\sqrt{A^2-x^2})$ with the same energy.
+
+**Experiments:** (1) At which temperature is the $n=1$ level populated by 5 %? (2) How large is the zero-point amplitude compared with a bond length of about 1 Å? (3) Watch the quantum density approach the classical one as $n$ grows.
+Move the sliders and predict the change *before* you release the mouse. Without `ipywidgets` the cell runs once with the default values.
+""")
+
+code(r'''
+from scipy import constants as C
+from scipy.special import eval_hermite, gammaln
+
+def lab_vibration(nu_cm=2170.0, mu_u=6.86, T=300.0, n=0):
+    w = 2 * np.pi * C.c * 100 * nu_cm; mu = mu_u * C.atomic_mass
+    x0 = np.sqrt(C.hbar / (mu * w))                                # oscillator length
+    k = mu * w**2
+    levels = np.arange(0, max(8, n + 4))
+    pops = np.exp(-(levels) * C.h * C.c * 100 * nu_cm / (C.k * T)); pops /= pops.sum()
+    A = x0 * np.sqrt(2 * n + 1)
+    xs = np.linspace(-1.6 * A, 1.6 * A, 1201); q = xs / x0
+    logc = -0.5 * (n * np.log(2) + gammaln(n + 1)) - 0.25 * np.log(np.pi)
+    dens = (np.exp(logc - q**2 / 2) * eval_hermite(n, q)) ** 2 / (x0 * 1e12)
+    fig, ax = plt.subplots(1, 2, figsize=(11, 4))
+    ax[0].barh(levels, pops, color="C1", alpha=0.7)
+    ax[0].set(xlabel="population", ylabel="level $n$", title=f"Boltzmann populations at {T:.0f} K")
+    ax[1].plot(xs * 1e12, dens, label=f"$|\\psi_{{{n}}}|^2$")
+    inside = np.abs(xs) < A * 0.999
+    ax[1].plot(xs[inside] * 1e12, 1 / (np.pi * np.sqrt(A**2 - xs[inside] ** 2)) / 1e12, "k--", lw=1, label="classical")
+    ax[1].set(xlabel="displacement (pm)", ylabel="density (1/pm)", title=f"$n={n}$"); ax[1].legend(fontsize=8)
+    plt.tight_layout(); plt.show()
+    print(f"force constant k = {k:.0f} N/m; hbar*omega = {C.h * C.c * 100 * nu_cm / C.e * 1e3:.1f} meV; zero-point rms displacement {x0 / np.sqrt(2) * 1e12:.2f} pm; P(n>=1) = {1 - pops[0]:.3g}")
+
+try:
+    import ipywidgets as widgets
+    widgets.interact(lab_vibration, nu_cm=widgets.FloatSlider(value=2170, min=50, max=4500, step=10, continuous_update=False),
+                     mu_u=widgets.FloatSlider(value=6.86, min=0.5, max=50, step=0.1, continuous_update=False),
+                     T=widgets.FloatSlider(value=300, min=10, max=4000, step=10, continuous_update=False),
+                     n=widgets.IntSlider(value=0, min=0, max=30, continuous_update=False))
+except ImportError:
+    print("ipywidgets not installed: static example.")
+    lab_vibration()
+''')
+# <<< added: interactive laboratory
+
 md(r"""
 ## 8. Physical interpretation
 
@@ -784,6 +831,44 @@ like a classical oscillator.
 In a matched basis they need only a few terms, while a grid must resolve the oscillations point by point. The
 numerical lesson is general: **choose a representation in which the solution is simple.**
 """)
+
+# >>> added: real-world problem
+md(r"""
+### 8.1 Real-world problem: reading a CO spectrum
+
+**Problem.** Carbon monoxide's infrared spectrum gives $\omega_e=2169.81$ cm$^{-1}$ (Huber and Herzberg, 1979). From this one number determine (a) the bond's force constant, (b) the zero-point energy and rms bond-length fluctuation, (c) the
+fraction of vibrationally excited molecules at 300 K and 1000 K, and (d) where the $^{13}$C$^{16}$O line will appear, a shift used in geochemistry and astronomy to measure isotope ratios.
+
+**Model.** The bond is a harmonic oscillator with the reduced mass $\mu=m_Cm_O/(m_C+m_O)$. The force constant does not depend on the isotope, so $\omega\propto\mu^{-1/2}$.
+""")
+
+code(r'''
+nu_CO = 2169.81                                               # omega_e of 12C16O, cm^-1
+mu_12 = 12.0 * 15.99491462 / (12.0 + 15.99491462) * C.atomic_mass
+mu_13 = 13.00335484 * 15.99491462 / (13.00335484 + 15.99491462) * C.atomic_mass
+w_CO = 2 * np.pi * C.c * 100 * nu_CO
+k_CO = mu_12 * w_CO**2
+E0_CO = 0.5 * C.hbar * w_CO
+xrms = np.sqrt(C.hbar / (2 * mu_12 * w_CO))
+print(f"(a) force constant: k = {k_CO:.0f} N/m")
+print(f"(b) zero-point energy {E0_CO / C.e * 1e3:.1f} meV = {E0_CO * C.N_A / 1e3:.2f} kJ/mol; rms fluctuation {xrms * 1e12:.2f} pm (bond length 112.8 pm)")
+beta = lambda T: C.h * C.c * 100 * nu_CO / (C.k * T)
+pops = {T: np.exp(-beta(T)) for T in (300, 1000)}
+print("(c) P(n >= 1) = exp(-hbar w / kT):", {T: f"{p:.2e}" for T, p in pops.items()})
+nu_13 = nu_CO * np.sqrt(mu_12 / mu_13)
+print(f"(d) predicted 13C16O: {nu_13:.2f} cm^-1, shift {nu_CO - nu_13:.2f} cm^-1")
+# check (b) and the level spacing with the notebook's finite-difference method (dimensionless oscillator)
+import scipy.linalg as sla_co
+q = np.linspace(-6, 6, 1201); hq = q[1] - q[0]
+e_ho = sla_co.eigh_tridiagonal(1 / hq**2 + 0.5 * q**2, np.full(len(q) - 1, -0.5 / hq**2), eigvals_only=True, select="i", select_range=(0, 1))
+print(f"finite-difference check: E_0/(hbar w) = {e_ho[0]:.6f}, (E_1 - E_0)/(hbar w) = {e_ho[1] - e_ho[0]:.6f}")
+''')
+
+md(r"""
+**Conclusion.** The CO bond is very stiff: about 1900 N/m, comparable to a triple bond and several times stiffer than typical single bonds. Even in its ground state the bond length fluctuates by 3 pm. At room temperature only $3\times10^{-5}$ of the
+molecules vibrate; at 1000 K it is 4 %, which is why hot CO in stars and flames shows additional "hot bands". The predicted isotope shift of about 48 cm$^{-1}$ is far larger than infrared line widths, so spectroscopy separates the isotopes cleanly.
+""")
+# <<< added: real-world problem
 
 md(r"""
 ## 9. Exercises
@@ -850,6 +935,7 @@ md(r"""
 """)
 
 self_test_cell(B, r'''
+checks["real problem: CO force constant, populations, isotope shift"] = abs(k_CO - 1902) < 5 and abs(e_ho[0] - 0.5) < 1e-4 and 40 < nu_CO - nu_13 < 55  # added: real-world
 checks["Hermite functions orthonormal to n = 400"] = orth_err < 1e-10
 checks["FD second order"] = bool(np.allclose(p_fd[2:], 2.0, atol=0.02))
 checks["virial theorem <T> = <V> (to O(h^2))"] = bool(np.allclose(T_exp / V_exp, 1.0, atol=5e-4))

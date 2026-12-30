@@ -1310,6 +1310,58 @@ except ImportError:
 """)
 
 # ---------------------------------------------------------------------------
+# >>> added: interactive laboratory
+md(r"""
+### 7.5 Interactive parameter laboratory: a quantum well you can design
+
+Four parameters of a semiconductor quantum well (idealized with infinite walls): the well width, the effective mass, the state and the number of grid points. The left panel shows the levels and wave
+functions in physical units (meV, nm); the right panel shows the finite-difference error of each level.
+
+**Experiments:** (1) Find the width that gives a $1\to2$ transition at 10 µm for GaAs ($m^*=0.067$). (2) How many grid points does level 6 need for a 1 meV error? Compare with the $(k_nh)^2/12$ rule of §5.3.
+Move the sliders and predict the change *before* you release the mouse. Without `ipywidgets` the cell runs once with the default values.
+""")
+
+code(r'''
+import scipy.linalg as sla_lab
+from scipy import constants as C
+
+def lab_well(L_nm=10.0, m_eff=0.067, n_states=4, N=60):
+    Lw, m = L_nm * 1e-9, m_eff * C.m_e
+    unit = C.hbar**2 / (m * Lw**2) / C.e * 1e3                 # energy unit hbar^2/(m L^2) in meV
+    h = 1.0 / (N + 1)
+    E, U = sla_lab.eigh_tridiagonal(np.full(N, 1 / h**2), np.full(N - 1, -0.5 / h**2), select="i", select_range=(0, n_states - 1))
+    n = np.arange(1, n_states + 1)
+    E_ex = (n * np.pi) ** 2 / 2 * unit
+    E = E * unit
+    xg = h * np.arange(1, N + 1) * L_nm
+    fig, ax = plt.subplots(1, 2, figsize=(11, 4))
+    scale = 0.35 * (E_ex[-1] - E_ex[0] + 1e-9) / n_states if n_states > 1 else 0.3 * E_ex[0]
+    for i in range(n_states):
+        psi = U[:, i] / np.max(np.abs(U[:, i])) * np.sign(U[np.argmax(np.abs(U[:, i])), i])
+        ax[0].axhline(E_ex[i], color=f"C{i}", lw=0.8, ls="--")
+        ax[0].plot(xg, E[i] + scale * psi, color=f"C{i}")
+        ax[0].text(L_nm * 1.02, E_ex[i], f"n={i+1}: {E_ex[i]:.1f} meV", fontsize=8, va="center")
+    ax[0].set(xlabel="$x$ (nm)", ylabel="$E$ (meV)", title=f"$L={L_nm:g}$ nm, $m^*={m_eff:g}\\,m_e$", xlim=(0, L_nm * 1.35))
+    ax[1].semilogy(n, np.abs(E - E_ex), "o-", label="FD error")
+    ax[1].semilogy(n, E_ex * (n * np.pi * h) ** 2 / 12, "k--", lw=0.8, label="prediction $E_n(k_nh)^2/12$")
+    ax[1].set(xlabel="$n$", ylabel="|error| (meV)", title=f"N = {N} grid points"); ax[1].legend(fontsize=8)
+    plt.tight_layout(); plt.show()
+    if n_states > 1:
+        E21 = E_ex[1] - E_ex[0]
+        print(f"E_2 - E_1 = {E21:.1f} meV  ->  absorption wavelength {C.h * C.c / (E21 * 1e-3 * C.e) * 1e6:.2f} um")
+
+try:
+    import ipywidgets as widgets
+    widgets.interact(lab_well, L_nm=widgets.FloatSlider(value=10, min=2, max=40, step=0.5, continuous_update=False),
+                     m_eff=widgets.FloatSlider(value=0.067, min=0.02, max=1.0, step=0.001, readout_format=".3f", continuous_update=False),
+                     n_states=widgets.IntSlider(value=4, min=1, max=8, continuous_update=False),
+                     N=widgets.IntSlider(value=60, min=10, max=400, step=10, continuous_update=False))
+except ImportError:
+    print("ipywidgets not installed: static example.")
+    lab_well()
+''')
+# <<< added: interactive laboratory
+
 md(r"""
 ## 8. Physical interpretation
 
@@ -1343,6 +1395,47 @@ $O(h^2)$ errors. This makes the infinite well an unusually clean benchmark.
 """)
 
 # ---------------------------------------------------------------------------
+# >>> added: real-world problem
+md(r"""
+### 8.1 Real-world problem: designing an infrared detector (first estimate)
+
+**Problem.** A quantum-well infrared photodetector (QWIP) absorbs light by lifting an electron from the lowest to the second subband of a thin GaAs layer. Design a well that absorbs CO$_2$-laser
+light ($\lambda=10.6$ µm). How thick must the GaAs layer be, and how precisely must it be grown?
+
+**Model.** To first approximation, the layer is an infinite well with GaAs effective mass $m^*=0.067\,m_e$. Then
+$E_2-E_1=\frac{3\pi^2\hbar^2}{2m^*L^2}=\frac{hc}\lambda$, so $L=\pi\hbar\sqrt{3/(2m^*E_{21})}$, and $\delta\lambda/\lambda=2\,\delta L/L$.
+
+We solve for $L$ analytically, then check it by using the finite-difference solver of §5 inside a root search.
+""")
+
+code(r'''
+from scipy.optimize import brentq
+
+m_GaAs = 0.067 * C.m_e
+lam_CO2 = 10.6e-6
+E21 = C.h * C.c / lam_CO2
+L_inf = np.pi * C.hbar * np.sqrt(3 / (2 * m_GaAs * E21))
+
+def E21_fd(Lw, N=400):
+    """E_2 - E_1 (J) from finite differences for a well of width Lw (m)."""
+    h = 1 / (N + 1)
+    e = sla_lab.eigh_tridiagonal(np.full(N, 1 / h**2), np.full(N - 1, -0.5 / h**2), eigvals_only=True, select="i", select_range=(0, 1))
+    return (e[1] - e[0]) * C.hbar**2 / (m_GaAs * Lw**2)
+
+L_fd = brentq(lambda x: E21_fd(x * 1e-9) - E21, 5, 30) * 1e-9
+a_GaAs = 0.56533e-9                                             # GaAs lattice constant; one monolayer = a/2
+print(f"photon energy {E21 / C.e * 1e3:.1f} meV")
+print(f"well width: analytic {L_inf * 1e9:.3f} nm, finite differences {L_fd * 1e9:.3f} nm  ({L_inf / (a_GaAs / 2):.1f} monolayers)")
+dlam = 2 * (a_GaAs / 2) / L_inf * lam_CO2
+print(f"growth error of one monolayer (0.28 nm) shifts the absorption by {dlam * 1e6:.2f} um")
+''')
+
+md(r"""
+**Conclusion.** A 12 nm layer (about 42 monolayers) absorbs at 10.6 µm in this model, and a growth error of a single monolayer shifts the absorption by about 0.5 µm. Molecular-beam epitaxy controls thickness at the
+monolayer level, which is just good enough. The infinite walls overestimate the energies: real barriers are only a few tenths of an eV high. QM-02 §8 repeats the design with finite barriers and finds a much thinner well.
+""")
+# <<< added: real-world problem
+
 md(r"""
 ## 9. Exercises
 
@@ -1431,6 +1524,7 @@ numerical results are consistent with the analytical theory.
 
 code(r"""
 checks = {}
+checks["real problem: QWIP width for 10.6 um (FD = analytic)"] = abs(L_fd / L_inf - 1) < 1e-4 and 11.5e-9 < L_inf < 12.5e-9  # added: real-world
 # 1. Closed-form FD2 spectrum reproduced by the solver
 E_chk, psi_chk, x_chk, h_chk = solve_fd2_tridiagonal(127, 10)
 checks["FD2 spectrum = closed form"] = np.allclose(E_chk, fd2_exact_eigenvalues(np.arange(1, 11), 127), rtol=1e-11)

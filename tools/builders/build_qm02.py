@@ -1011,6 +1011,60 @@ except ImportError:
 ''')
 
 # ---------------------------------------------------------------------------
+# >>> added: interactive laboratory
+md(r"""
+### 7.4 Interactive parameter laboratory: barrier height, width and mass
+
+A finite well in physical units: the barrier height $V_0$, the width $L$ and the effective mass decide how many electron states are bound and where the first transition lies.
+
+**Experiments:** (1) Make the well shallower until the second state disappears: which $V_0L^2$ is critical? (2) Compare the transition energy with the infinite-well estimate. When is it wrong by a factor of 2?
+Move the sliders and predict the change *before* you release the mouse. Without `ipywidgets` the cell runs once with the default values.
+""")
+
+code(r'''
+import scipy.linalg as sla_lab
+from scipy import constants as C
+
+def fd_well(L_nm, V0_meV, m_eff, n_max=8, N=1200, pad_nm=12):
+    """Bound states (meV) and wave functions of a finite well of width L_nm (walls at +-L/2)."""
+    X = L_nm / 2 + pad_nm
+    x = np.linspace(-X, X, N); h = x[1] - x[0]
+    s = C.hbar**2 / (m_eff * C.m_e * (h * 1e-9) ** 2) / C.e * 1e3       # hbar^2/(m h^2) in meV
+    V = np.where(np.abs(x) < L_nm / 2, -V0_meV, 0.0)
+    V[np.isclose(np.abs(x), L_nm / 2, rtol=0, atol=h / 2)] = -V0_meV / 2
+    E, U = sla_lab.eigh_tridiagonal(s + V, np.full(N - 1, -0.5 * s), select="i", select_range=(0, n_max - 1))
+    keep = E < 0
+    return x, V, E[keep], U[:, keep]
+
+def lab_finite_well(V0_meV=250.0, L_nm=8.0, m_eff=0.067):
+    x, V, E, U = fd_well(L_nm, V0_meV, m_eff)
+    fig, ax = plt.subplots(figsize=(8, 4.5))
+    ax.plot(x, V, "k", lw=1.2)
+    for i in range(len(E)):
+        psi = U[:, i] / np.abs(U[:, i]).max()
+        ax.plot(x, E[i] + 0.12 * V0_meV * psi, color=f"C{i}")
+        ax.axhline(E[i], color=f"C{i}", ls="--", lw=0.7)
+    ax.set(xlabel="$x$ (nm)", ylabel="$E$ (meV, measured from the barrier top)", title=f"{len(E)} bound states")
+    plt.tight_layout(); plt.show()
+    z0 = L_nm / 2 * 1e-9 * np.sqrt(2 * m_eff * C.m_e * V0_meV * 1e-3 * C.e) / C.hbar
+    print(f"z0 = {z0:.2f}; predicted number of bound states ceil(2 z0/pi) = {int(np.ceil(2 * z0 / np.pi))}")
+    if len(E) > 1:
+        E_inf = 3 * np.pi**2 * C.hbar**2 / (2 * m_eff * C.m_e * (L_nm * 1e-9) ** 2) / C.e * 1e3
+        print(f"E_2 - E_1 = {E[1] - E[0]:.1f} meV (infinite well: {E_inf:.1f} meV); wavelength {1239.84 / (E[1] - E[0]):.2f} um")
+    else:
+        print("only one bound state: no intersubband transition between bound states")
+
+try:
+    import ipywidgets as widgets
+    widgets.interact(lab_finite_well, V0_meV=widgets.FloatSlider(value=250, min=20, max=1000, step=10, continuous_update=False),
+                     L_nm=widgets.FloatSlider(value=8, min=2, max=25, step=0.25, continuous_update=False),
+                     m_eff=widgets.FloatSlider(value=0.067, min=0.02, max=0.5, step=0.001, readout_format=".3f", continuous_update=False))
+except ImportError:
+    print("ipywidgets not installed: static example.")
+    lab_finite_well()
+''')
+# <<< added: interactive laboratory
+
 md(r"""
 ## 8. Physical interpretation
 
@@ -1036,6 +1090,55 @@ extended, $1/\kappa\to\infty$. This is a special property of one dimension; in 3
 """)
 
 # ---------------------------------------------------------------------------
+# >>> added: real-world problem
+md(r"""
+### 8.1 Real-world problem: the infrared detector with real barriers
+
+**Problem.** Redo the 10.6 µm QWIP design of QM-01 with realistic Al$_{0.3}$Ga$_{0.7}$As barriers. Their conduction-band offset to GaAs is a few tenths of an eV; we take $V_0=0.25$ eV and $m^*=0.067\,m_e$ everywhere
+(neglecting the slightly heavier mass in the barrier). Is the second state still bound?
+
+**Method.** Solve the transcendental quantization conditions of §4 (even: $\sqrt{z_0^2-z^2}=z\tan z$, odd: $\sqrt{z_0^2-z^2}=-z\cot z$) for a trial width, and use `brentq` to match $E_2-E_1=hc/\lambda$. Then check with finite differences.
+""")
+
+code(r'''
+from scipy.optimize import brentq
+
+V0_J, m_w = 0.25 * C.e, 0.067 * C.m_e
+E21_target = C.h * C.c / 10.6e-6
+
+def levels_exact(L_m):
+    """Bound-state energies (J, from the well bottom) from the exact quantization conditions."""
+    a = L_m / 2
+    z0 = a * np.sqrt(2 * m_w * V0_J) / C.hbar
+    out = []
+    for j in range(int(np.ceil(2 * z0 / np.pi))):
+        lo, hi = j * np.pi / 2 + 1e-10, min((j + 1) * np.pi / 2 - 1e-10, z0)
+        f = (lambda z: np.sqrt(z0**2 - z**2) - z * np.tan(z)) if j % 2 == 0 else (lambda z: np.sqrt(z0**2 - z**2) + z / np.tan(z))
+        z = brentq(f, lo, hi)
+        out.append((C.hbar * z / a) ** 2 / (2 * m_w))
+    return np.array(out)
+
+def E21_exact(L_m):
+    e_dw = levels_exact(L_m)
+    return e_dw[1] - e_dw[0]
+
+L_min = np.pi * C.hbar / np.sqrt(2 * m_w * V0_J)              # below this width only one state is bound
+L_design = brentq(lambda x: E21_exact(x) - E21_target, 1.05 * L_min, 14e-9)
+e_dw = levels_exact(L_design)
+x_fd, V_fd, E_fd, _ = fd_well(L_design * 1e9, 250.0, 0.067, N=4801, pad_nm=20)
+print(f"second state is bound only for L > {L_min * 1e9:.2f} nm")
+print(f"design width: {L_design * 1e9:.3f} nm  (infinite-well estimate: 12.00 nm)")
+print(f"E_1 = {e_dw[0] / C.e * 1e3:.1f} meV, E_2 = {e_dw[1] / C.e * 1e3:.1f} meV above the well bottom; barrier top at 250 meV")
+print(f"finite-difference check: E_2 - E_1 = {E_fd[1] - E_fd[0]:.2f} meV vs target {E21_target / C.e * 1e3:.2f} meV")
+print(f"margin: the upper state lies {250 - e_dw[1] / C.e * 1e3:.1f} meV below the barrier top")
+''')
+
+md(r"""
+**Conclusion.** Finite barriers cut the required width from 12.0 to about 8.4 nm: evanescent tails in the barriers lower the confinement energy, so the well must be thinner for the same transition. The upper state is still bound by about 90 meV.
+Real QWIPs often place it *near* the barrier top, so that the excited electron escapes easily and is collected as photocurrent. This trade-off between absorption and escape is exactly what the slider for $V_0$ lets you explore.
+""")
+# <<< added: real-world problem
+
 md(r"""
 ## 9. Exercises
 
@@ -1103,6 +1206,7 @@ md(r"""
 """)
 
 self_test_cell(B, r'''
+checks["real problem: QWIP with finite barriers (exact = FD, 8-9 nm)"] = abs((E_fd[1] - E_fd[0]) - E21_target / C.e * 1e3) < 0.5 and 8e-9 < L_design < 9e-9  # added: real-world
 checks["bound-state count = ceil(2 z0/pi)"] = n_bound == int(np.ceil(2 * z0 / np.pi))
 checks["analytical states normalized"] = bool(np.allclose(norms, 1.0, atol=1e-8))
 checks["FD naive is ~first order"] = bool(np.all(p_naive[-3:] < 1.2))

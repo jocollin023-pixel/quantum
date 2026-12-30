@@ -676,6 +676,59 @@ except ImportError:
     explore()
 ''')
 
+# >>> added: interactive laboratory
+md(r"""
+### 7.4 Interactive parameter laboratory: tunnelling in a tunable double well
+
+Four parameters of a double well: barrier height $V_b$, half-distance $x_0$ between the minima, mass and a bias (tilt). The upper panel shows the two lowest states. The lower panel shows the probability of finding the particle on the left
+when it starts there, computed from the two lowest states.
+
+**Experiments:** (1) Double the mass: by what factor does the tunnelling time grow? Relate your answer to $e^{-S_0/\hbar}$. (2) Add a tiny bias and watch tunnelling stop. How large must the bias be compared with the splitting?
+Move the sliders and predict the change *before* you release the mouse. Without `ipywidgets` the cell runs once with the default values.
+""")
+
+code(r'''
+import scipy.linalg as sla_lab
+
+def dw_solve(Vb, x0, mass, tilt, N=900, k=6):
+    X = 2.0 * x0 + 1.5
+    x = np.linspace(-X, X, N); h = x[1] - x[0]
+    V = Vb * ((x / x0) ** 2 - 1) ** 2 + tilt * x / x0
+    E, U = sla_lab.eigh_tridiagonal(1 / (mass * h**2) + V, np.full(N - 1, -0.5 / (mass * h**2)), select="i", select_range=(0, k - 1))
+    return x, V, E, U / np.sqrt(h)
+
+def lab_double_well(Vb=5.0, x0=1.5, mass=1.0, tilt=0.0):
+    x, V, E, U = dw_solve(Vb, x0, mass, tilt)
+    h = x[1] - x[0]
+    fig, ax = plt.subplots(2, 1, figsize=(8, 6.5))
+    ax[0].plot(x, V, "k", lw=1)
+    sc = 0.25 * Vb
+    for i in range(2):
+        ax[0].plot(x, E[i] + sc * U[:, i] / np.abs(U[:, i]).max(), label=f"$E_{i}={E[i]:.4f}$")
+    ax[0].set(ylim=(min(V.min(), 0) - 0.1 * Vb, 1.6 * Vb + E[1]), xlabel="$x$", ylabel="$E$"); ax[0].legend(fontsize=8)
+    dE = E[1] - E[0]
+    # start in the state built from the two lowest levels that is most localized on the left
+    left = x < 0
+    P = np.array([[np.sum(U[left, i] * U[left, j]) * h for j in range(2)] for i in range(2)])
+    w, c = np.linalg.eigh(P); c = c[:, 1]
+    t = np.linspace(0, 3 * 2 * np.pi / max(dE, 1e-12), 400)
+    amp = sum(c[i] * c[j] * P[i, j] * np.cos((E[i] - E[j]) * t) for i in range(2) for j in range(2))
+    ax[1].plot(t, amp); ax[1].set(xlabel="$t$", ylabel="$P_{left}(t)$", ylim=(-0.05, 1.05))
+    plt.tight_layout(); plt.show()
+    print(f"splitting dE = {dE:.3e}; tunnelling period 2 pi/dE = {2 * np.pi / dE:.3e}; bias energy difference between minima = {2 * tilt:.3e}")
+
+try:
+    import ipywidgets as widgets
+    widgets.interact(lab_double_well, Vb=widgets.FloatSlider(value=5, min=0.5, max=20, step=0.5, continuous_update=False),
+                     x0=widgets.FloatSlider(value=1.5, min=0.6, max=3, step=0.1, continuous_update=False),
+                     mass=widgets.FloatSlider(value=1, min=0.5, max=5, step=0.1, continuous_update=False),
+                     tilt=widgets.FloatSlider(value=0, min=-0.2, max=0.2, step=0.002, readout_format=".3f", continuous_update=False))
+except ImportError:
+    print("ipywidgets not installed: static example.")
+    lab_double_well()
+''')
+# <<< added: interactive laboratory
+
 md(r"""
 ## 8. Physical interpretation
 
@@ -695,6 +748,53 @@ suppresses it. This links to localization (7.2) and decoherence (ADV-07).
 **Connection to bands.** A periodic chain of wells, each coupled to its neighbours by a splitting like $\Delta E$,
 forms a band of width $\sim2\Delta E$. This is the tight-binding limit of QM-08.
 """)
+
+# >>> added: real-world problem
+md(r"""
+### 8.1 Real-world problem: the ammonia clock
+
+**Problem.** In NH$_3$ the nitrogen atom tunnels through the plane of the three hydrogens. The splitting of the vibrational ground state is $0.793$ cm$^{-1}$ (23.8 GHz), the transition of the first maser (Gordon, Zeiger and Townes, 1955) and of the first
+atomic clock (Lyons, 1949). In ND$_3$ it is only $0.053$ cm$^{-1}$. Can a simple one-dimensional double well explain both numbers?
+
+**Model.** The coordinate is the height $x$ of N above the H plane, with effective mass $\mu=3m_Hm_N/(3m_H+m_N)$. We use the quartic double well $V=V_b[(x/x_0)^2-1]^2$ with the barrier height $V_b=2023$ cm$^{-1}$ and the equilibrium height
+$x_0=0.383$ Å from the molecular geometry (Townes and Schawlow, 1955). There are no fitted parameters. We solve it with finite differences in physical units.
+""")
+
+code(r'''
+from scipy import constants as C
+import scipy.linalg as sla_nh3
+
+cm_J = 100 * C.h * C.c
+m_N, m_H, m_D = 14.00307401, 1.00782503, 2.01410178
+
+def inversion_splitting(m_X, Vb=2023.0, x0=0.383e-10, N=4000):
+    """Ground-state splitting (cm^-1) of a quartic double well for NX3."""
+    mu = 3 * m_X * m_N / (3 * m_X + m_N) * C.atomic_mass
+    x = np.linspace(-2.2 * x0, 2.2 * x0, N); h = x[1] - x[0]
+    s = C.hbar**2 / (mu * h**2) / cm_J
+    E = sla_nh3.eigh_tridiagonal(s + Vb * ((x / x0) ** 2 - 1) ** 2, np.full(N - 1, -0.5 * s),
+                                 eigvals_only=True, select="i", select_range=(0, 1))
+    return E[1] - E[0], mu / C.atomic_mass
+
+dH, muH = inversion_splitting(m_H)
+dD, muD = inversion_splitting(m_D)
+dH_fine, _ = inversion_splitting(m_H, N=8000)
+print(f"effective masses: NH3 {muH:.3f} u, ND3 {muD:.3f} u")
+print(f"{'':8s}{'model (cm^-1)':>15s}{'model (GHz)':>13s}{'measured (cm^-1)':>18s}")
+for name_x, d_x, meas in (("NH3", dH, 0.793), ("ND3", dD, 0.053)):
+    print(f"{name_x:8s}{d_x:15.3f}{d_x * C.c * 100 / 1e9:13.2f}{meas:18.3f}")
+print(f"isotope ratio: model {dH / dD:.1f}, measured {0.793 / 0.053:.1f}")
+print(f"grid convergence: change of the NH3 splitting on halving h: {abs(dH_fine - dH) / dH:.1e}")
+# how sensitive is the answer to the barrier height?
+for Vb in (1800, 2023, 2300):
+    print(f"  V_b = {Vb} cm^-1: NH3 splitting {inversion_splitting(m_H, Vb=Vb)[0]:.3f} cm^-1")
+''')
+
+md(r"""
+**Conclusion.** Without any fit the model gives 1.3 cm$^{-1}$ for NH$_3$: the right order of magnitude, 1.6 times too large. It gets the isotope effect right: deuteration suppresses tunnelling by a factor of 16 (measured 15). The splitting depends exponentially on the action,
+so small errors in the potential's shape or height translate into large relative errors, as the barrier scan shows. The *ratio* is much more robust, because the same potential enters both numbers. Spectroscopists therefore use the splitting to *measure* the barrier.
+""")
+# <<< added: real-world problem
 
 md(r"""
 ## 9. Exercises
@@ -761,6 +861,7 @@ md(r"""
 """)
 
 self_test_cell(B, r'''
+checks["real problem: NH3/ND3 inversion splitting (order of magnitude; isotope ratio 13-19)"] = 0.3 < dH < 3 and 13 < dH / dD < 19 and abs(dH_fine - dH) / dH < 1e-2  # added: real-world
 checks["FD second order for E_0 and Delta E"] = bool(np.allclose(p_E0[1:], 2.0, atol=0.1) and np.allclose(p_dE[1:], 2.0, atol=0.1))
 checks["Herring formula within 5 %"] = abs(abs(herring) / dE - 1) < 0.05
 checks["two-level dynamics with leakage (exact)"] = bool(np.max(np.abs(P_R_L - P_R_two)) < 1e-10)

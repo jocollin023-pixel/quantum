@@ -666,6 +666,60 @@ except ImportError:
     explore()
 ''')
 
+# >>> added: interactive laboratory
+md(r"""
+### 7.4 Interactive parameter laboratory: when does perturbation theory work?
+
+Compare the partial sums of the perturbation series $E_n=\sum_k E_n^{(k)}\lambda^k$ of $H=\frac{p^2}2+\frac{x^2}2+\lambda x^4$ with exact diagonalization. Parameters: the coupling $\lambda$, the level $n$, the maximal order $K$ and the basis size.
+
+**Experiments:** (1) Find the order at which the error is smallest for $\lambda=0.1$ and $\lambda=0.3$. (2) Why does the perturbative region shrink for higher levels? (3) Reduce the basis size: when does "exact" stop being exact?
+Move the sliders and predict the change *before* you release the mouse. Without `ipywidgets` the cell runs once with the default values.
+""")
+
+code(r'''
+def lab_x4(nb):
+    A = np.diag(np.sqrt(np.arange(1, nb + 4)), 1); X = (A + A.T) / np.sqrt(2)
+    return np.linalg.matrix_power(X, 4)[:nb, :nb]
+
+def lab_rs_coeffs(n, K, nb=None):
+    """Rayleigh-Schroedinger energy coefficients E^(1)...E^(K) for the perturbation x^4."""
+    nb = nb or n + 4 * K + 10
+    V = lab_x4(nb); E0 = np.arange(nb) + 0.5
+    R = np.array([0 if m == n else 1 / (E0[n] - E0[m]) for m in range(nb)])
+    psi = [np.eye(nb)[n]]; E = []
+    for k in range(1, K + 1):
+        E.append(V[n] @ psi[-1])
+        rhs = V @ psi[-1] - sum(E[j - 1] * psi[k - j] for j in range(1, k + 1))
+        psi.append(R * rhs)
+    return np.array(E)
+
+def lab_quartic(lam=0.1, n=0, K=8, nb=80):
+    E_ex = np.linalg.eigvalsh(np.diag(np.arange(nb) + 0.5) + lam * lab_x4(nb))[n]
+    c = lab_rs_coeffs(n, K)
+    partial = n + 0.5 + np.cumsum(np.r_[0, c * lam ** np.arange(1, K + 1)])
+    fig, ax = plt.subplots(1, 2, figsize=(11, 4))
+    ax[0].plot(range(K + 1), partial, "o-", label="partial sums")
+    ax[0].axhline(E_ex, color="k", ls="--", label="diagonalization")
+    lo, hi = min(E_ex, n + 0.5), max(E_ex, partial[1])
+    ax[0].set(xlabel="order $K$", ylabel="$E_n$", ylim=(lo - 0.5 * (hi - lo + 0.1), hi + 1.0 * (hi - lo + 0.1)), title=f"$\\lambda={lam:g}$, $n={n}$"); ax[0].legend(fontsize=8)
+    err = np.abs(partial - E_ex) + 1e-17
+    ax[1].semilogy(range(K + 1), err, "o-"); kb = int(np.argmin(err))
+    ax[1].semilogy(kb, err[kb], "rs", label=f"best order {kb}: error {err[kb]:.1e}")
+    ax[1].set(xlabel="order $K$", ylabel="|error|", title="optimal truncation"); ax[1].legend(fontsize=8)
+    plt.tight_layout(); plt.show()
+
+try:
+    import ipywidgets as widgets
+    widgets.interact(lab_quartic, lam=widgets.FloatLogSlider(value=0.1, base=10, min=-3, max=0.5, step=0.05, continuous_update=False),
+                     n=widgets.IntSlider(value=0, min=0, max=8, continuous_update=False),
+                     K=widgets.IntSlider(value=8, min=1, max=20, continuous_update=False),
+                     nb=widgets.IntSlider(value=80, min=10, max=150, step=5, continuous_update=False))
+except ImportError:
+    print("ipywidgets not installed: static example.")
+    lab_quartic()
+''')
+# <<< added: interactive laboratory
+
 md(r"""
 ## 8. Physical interpretation
 
@@ -683,6 +737,49 @@ non-perturbative physics (tunneling for $\lambda<0$), which produces factorially
 series is not useless: truncated optimally, it is extremely accurate for small $\lambda$. But it has an intrinsic
 accuracy limit, a lesson that carries over to quantum field theory.
 """)
+
+# >>> added: real-world problem
+md(r"""
+### 8.1 Real-world problem: anharmonicity in the HCl infrared spectrum
+
+**Problem.** The infrared spectrum of H$^{35}$Cl gas shows a fundamental band ($v=0\to1$) at $2885.98$ cm$^{-1}$ and a weak first overtone ($v=0\to2$) at $5667.98$ cm$^{-1}$: *less than twice* the fundamental. How does this measure the bond's
+anharmonicity and dissociation energy?
+
+**Model.** The spectroscopic constants $\omega_e=2990.95$ cm$^{-1}$ and $\omega_ex_e=52.82$ cm$^{-1}$ (Huber and Herzberg, 1979) define a Morse potential with $D_e=\omega_e^2/4\omega_ex_e$. Its levels are exactly
+$G(v)=\omega_e(v+\frac12)-\omega_ex_e(v+\frac12)^2$. We solve the Morse potential in physical units with finite differences, and compare the bands with experiment and with the second-order perturbation theory of the cubic + quartic Taylor expansion (the method of §4).
+""")
+
+code(r'''
+from scipy import constants as SI
+import scipy.linalg as sla_hcl
+
+we, wexe = 2990.95, 52.82                                     # cm^-1
+cm = 100 * SI.h * SI.c                                          # J per cm^-1
+mu_HCl = 1.00782503 * 34.96885268 / (1.00782503 + 34.96885268) * SI.atomic_mass
+De_cm = we**2 / (4 * wexe)
+w_e = 2 * np.pi * SI.c * 100 * we
+a_HCl = w_e * np.sqrt(mu_HCl / (2 * De_cm * cm))
+r = np.linspace(-0.6e-10, 4.0e-10, 8000); h_r = r[1] - r[0]
+s = SI.hbar**2 / (mu_HCl * h_r**2) / cm                         # hbar^2/(mu h^2) in cm^-1
+V_M = De_cm * (1 - np.exp(-a_HCl * r)) ** 2
+E_v = sla_hcl.eigh_tridiagonal(s + V_M, np.full(len(r) - 1, -0.5 * s), eigvals_only=True, select="i", select_range=(0, 2))
+band1, band2 = E_v[1] - E_v[0], E_v[2] - E_v[0]
+f1, f2 = we - 2 * wexe, 2 * we - 6 * wexe
+print(f"Morse potential: D_e = {De_cm:.0f} cm^-1 = {De_cm * cm / SI.e:.2f} eV, a = {a_HCl * 1e-10:.3f} A^-1")
+print(f"{'band':18s} {'FD (cm^-1)':>12s} {'formula':>10s} {'measured':>10s} {'2 x fund.':>10s}")
+print(f"{'fundamental 0->1':18s} {band1:12.2f} {f1:10.2f} {2885.98:10.2f}")
+print(f"{'overtone 0->2':18s} {band2:12.2f} {f2:10.2f} {5667.98:10.2f} {2 * 2885.98:10.2f}")
+# second-order perturbation theory for V = 1/2 k x^2 - a k x^3/2 + 7 a^2 k x^4/24 (Morse Taylor expansion)
+wx_pt = SI.hbar**2 * a_HCl**2 / (2 * mu_HCl) / cm
+print(f"perturbation theory (cubic + quartic, 2nd order): omega_e x_e = hbar^2 a^2/2mu = {wx_pt:.2f} cm^-1")
+''')
+
+md(r"""
+**Conclusion.** The Morse model reproduces both measured bands within 0.05 %. The overtone lies 104 cm$^{-1}$ below twice the fundamental, a direct fingerprint of the anharmonic potential: a harmonic oscillator would show no overtone shift at all (and, by
+selection rules, no overtone). The second-order perturbation theory of §4 gives exactly the Morse anharmonicity $\omega_ex_e$. The extrapolated $D_e\approx5.2$ eV is larger than the true value (about 4.6 eV), because the Morse shape is only a good approximation
+near the minimum. This is the classical "Birge–Sponer" caveat in spectroscopy.
+""")
+# <<< added: real-world problem
 
 md(r"""
 ## 9. Exercises
@@ -749,6 +846,7 @@ md(r"""
 """)
 
 self_test_cell(B, r'''
+checks["real problem: HCl bands (Morse FD = formula, within 0.1% of experiment)"] = abs(band1 - f1) < 0.05 and abs(band1 / 2885.98 - 1) < 1e-3 and abs(band2 / 5667.98 - 1) < 1e-3 and abs(wx_pt - wexe) < 0.01  # added: real-world
 checks["x^4 bands = enlarged-basis X^4"] = bool(np.allclose(np.linalg.matrix_power(x_matrix(24), 4)[:20, :20], x4_matrix(20)))
 checks["reference converged (N = 120 vs 150)"] = all(np.max(np.abs(basis_levels(120, 6, l, optimal_Omega(l)) - E_ref[l])) < 1e-10 for l in lam_ref)
 checks["PT error scaling lambda^2 and lambda^3"] = abs(slope1 - 2) < 0.05 and abs(slope2 - 3) < 0.05
