@@ -360,6 +360,68 @@ except ImportError:
     explore()
 ''')
 
+# >>> added: interactive laboratory
+md(r"""
+### 7.2 Interactive parameter laboratory: Zeeman patterns of real spectral lines
+
+Weak-field Zeeman pattern of five lines, computed from Landé factors and Clebsch–Gordan coefficients. Parameters: the line, the field, the line width (Gaussian, FWHM) and the angle between the field and the line of sight.
+
+**Experiments:** (1) Which lines show the "normal" triplet? Relate the answer to the total spin. (2) Look along the field ($0^\circ$): which components vanish? (3) At fixed line width, find the smallest field at which you can recognize the splitting for each line. Which is the best magnetometer? The weak-field treatment fails once the splitting is comparable with the fine structure.
+Move the sliders and predict the change *before* you release the mouse. Without `ipywidgets` the cell runs once with the default values.
+""")
+
+code(r'''
+def lab_zeeman(line="Fe I 630.25 nm", b_tesla=0.3, width_pm=4.0, angle=60):
+    from math import factorial as f
+    # name: (wavelength nm, (S, L, J) upper, (S, L, J) lower)
+    lines = {"Fe I 630.25 nm": (630.25, (2, 1, 1), (2, 2, 0)), "Na D1 589.59 nm": (589.59, (0.5, 1, 0.5), (0.5, 0, 0.5)),
+             "Na D2 589.00 nm": (589.00, (0.5, 1, 1.5), (0.5, 0, 0.5)), "Cd I 643.85 nm": (643.85, (0, 2, 2), (0, 1, 1)),
+             "Hg I 546.07 nm": (546.07, (1, 0, 1), (1, 1, 2))}
+    lam, up, lo = lines[line]
+    def lande(s, l, j):
+        return 0.0 if j == 0 else 1.5 + (s * (s + 1) - l * (l + 1)) / (2 * j * (j + 1))
+    def cg(j1, m1, j2, m2, j, m):
+        """Clebsch-Gordan coefficient (Racah formula)."""
+        if abs(m1 + m2 - m) > 1e-9 or abs(m) > j or abs(m1) > j1:
+            return 0.0
+        F = lambda a: f(int(round(a)))
+        pre = (2 * j + 1) * F(j1 + j2 - j) * F(j1 - j2 + j) * F(-j1 + j2 + j) / F(j1 + j2 + j + 1)
+        pre *= F(j1 + m1) * F(j1 - m1) * F(j2 + m2) * F(j2 - m2) * F(j + m) * F(j - m); tot = 0.0
+        for k in range(20):
+            den = [k, j1 + j2 - j - k, j1 - m1 - k, j2 + m2 - k, j - j2 + m1 + k, j - j1 - m2 + k]
+            if min(den) > -1e-9:
+                tot += (-1) ** k / np.prod([float(F(a)) for a in den])
+        return np.sqrt(pre) * tot
+    g_u, g_l = lande(*up), lande(*lo); j_u, j_l = up[2], lo[2]
+    lorentz = (lam * 1e-9) ** 2 * 1.602176634e-19 * b_tesla / (4 * np.pi * 9.1093837e-31 * 2.99792458e8) * 1e12   # pm
+    th = np.deg2rad(angle); comp = []
+    for m_l in np.arange(-j_l, j_l + 1):
+        for q in (-1, 0, 1):
+            m_u = m_l + q
+            if abs(m_u) <= j_u:
+                pol = np.sin(th) ** 2 if q == 0 else (1 + np.cos(th) ** 2) / 2
+                comp.append((-(g_u * m_u - g_l * m_l) * lorentz, cg(j_l, m_l, 1, q, j_u, m_u) ** 2 * pol, q))
+    span = max(4 * lorentz, 3 * width_pm); d = np.linspace(-span, span, 1500); s = width_pm / 2.3548
+    prof = sum(a * np.exp(-(d - p) ** 2 / (2 * s**2)) for p, a, _ in comp); peak = max(prof.max(), 1e-12)
+    fig, ax = plt.subplots(figsize=(9, 4)); ax.plot(d, prof / peak, "k")
+    for p, a, q in comp:
+        ax.vlines(p, 0, a / max(c[1] for c in comp), color={0: "C2", 1: "C0", -1: "C3"}[q], lw=2)
+    ax.set(xlabel="wavelength shift (pm)", ylabel="intensity", title=f"{line}, B = {b_tesla:g} T, angle {angle}° (green: $\\pi$, blue/red: $\\sigma^\\pm$)")
+    plt.tight_layout(); plt.show()
+    print(f"g_upper = {g_u:.3f}, g_lower = {g_l:.3f}; {len({round(c[0], 6) for c in comp if c[1] > 1e-9})} distinct components; normal Lorentz shift {lorentz:.2f} pm")
+
+try:
+    import ipywidgets as widgets
+    widgets.interact(lab_zeeman, line=widgets.Dropdown(options=['Fe I 630.25 nm', 'Na D1 589.59 nm', 'Na D2 589.00 nm', 'Cd I 643.85 nm', 'Hg I 546.07 nm'], value='Fe I 630.25 nm'),
+                     b_tesla=widgets.FloatSlider(value=0.3, min=0.01, max=2.0, step=0.01, continuous_update=False),
+                     width_pm=widgets.FloatSlider(value=4.0, min=0.5, max=20.0, step=0.5, continuous_update=False),
+                     angle=widgets.IntSlider(value=60, min=0, max=90, step=5, continuous_update=False))
+except ImportError:
+    print("ipywidgets not installed: static example.")
+    lab_zeeman()
+''')
+# <<< added: interactive laboratory
+
 md(r"""
 ## 8. Physical interpretation
 
@@ -372,6 +434,52 @@ fields of hundreds of tesla are needed. Similar hyperfine Paschen–Back physics
 **Conserved quantities in crossovers.** Exactly linear levels (the stretched states $m_j=\pm\frac32$) are those that belong to one-dimensional blocks. All others bend, and states with equal $m_j$ never cross (avoided crossings
 between levels of the same symmetry), whereas different $m_j$ cross freely.
 """)
+
+# >>> added: real-world problem
+md(r"""
+### 8.1 Real-world problem: the magnetic field of a sunspot
+
+**Problem.** In 1908 Hale showed that sunspots are magnetic, because spectral lines from a spot are split. Solar observatories still use the Fe I line at 630.25 nm ($^5P_1$–$^5D_0$). Given a noisy line profile from a spot, what is the field strength and how certain is it?
+
+**Method.** The lower level has $J=0$, so the pattern is a simple triplet with shift
+$$\Delta\lambda=\frac{e\,g\,\lambda^2B}{4\pi m_ec},\qquad g(^5P_1)=\tfrac52 .$$
+We *simulate* an absorption profile (true field 0.28 T, Gaussian components with 4.5 pm standard deviation, 1 % noise, 1.5 pm pixels) and fit $B$, the width and the two depths. The true value is used only to judge the result. This is a deliberately simple model: real inversions solve the radiative-transfer equation for polarized light.
+""")
+
+code(r'''
+from scipy import constants as SI
+from scipy.optimize import curve_fit
+
+S_up, L_up, J_up = 2, 1, 1
+g_Fe = 1.5 + (S_up * (S_up + 1) - L_up * (L_up + 1)) / (2 * J_up * (J_up + 1))
+lam_Fe = 630.25e-9
+pm_per_T = SI.e * g_Fe * lam_Fe**2 / (4 * np.pi * SI.m_e * SI.c) * 1e12
+
+def spot_profile(d_pm, B, width, depth_sigma, depth_pi):
+    """Continuum-normalized intensity at the wavelength offset d_pm (pm)."""
+    gauss = lambda c: np.exp(-(d_pm - c) ** 2 / (2 * width**2))
+    return 1 - depth_sigma * (gauss(-pm_per_T * B) + gauss(pm_per_T * B)) - depth_pi * gauss(0)
+
+B_true = 0.28
+rng_spot = np.random.default_rng(1908)
+d_pix = np.arange(-40, 40.1, 1.5)
+data_spot = spot_profile(d_pix, B_true, 4.5, 0.35, 0.25) + 0.01 * rng_spot.standard_normal(d_pix.size)
+par_spot, cov_spot = curve_fit(spot_profile, d_pix, data_spot, p0=(0.2, 5, 0.3, 0.3), sigma=np.full(d_pix.size, 0.01), absolute_sigma=True)
+err_B = np.sqrt(cov_spot[0, 0])
+print(f"Lande factor {g_Fe}, splitting {pm_per_T:.1f} pm per tesla")
+print(f"fitted field {par_spot[0]:.4f} +- {err_B:.4f} T = {par_spot[0] * 1e4:.0f} +- {err_B * 1e4:.0f} G (true value {B_true} T)")
+d_fine = np.linspace(-40, 40, 500)
+plt.figure(figsize=(8, 3.5)); plt.plot(d_pix, data_spot, "k.", label="simulated data"); plt.plot(d_fine, spot_profile(d_fine, *par_spot), label="fit")
+plt.xlabel("wavelength offset (pm)"); plt.ylabel("intensity / continuum"); plt.legend(); plt.tight_layout(); plt.show()
+B_blend = 2 * par_spot[1] / pm_per_T / 2
+print(f"field at which the shift equals the line width (one standard deviation): {B_blend:.3f} T")
+''')
+
+md(r"""
+**Conclusion.** With 1 % noise the fit recovers a field of 0.28 T (2.8 kG) with a statistical error well below 1 %; typical spot umbrae have 0.2–0.4 T. The line is a good magnetometer because $g=5/2$ is large and the pattern is a pure triplet. Below roughly 0.1 T the shift is smaller than the line width and the components blend. Then the *circular polarization* of the two $\sigma$ components, which have opposite signs, is
+measured instead. The quoted error is only statistical; in real data the model (field gradients, scattered light) dominates the uncertainty.
+""")
+# <<< added: real-world problem
 
 md(r"""
 ## 9. Exercises
@@ -430,6 +538,7 @@ md(r"""
 """)
 
 self_test_cell(B, r'''
+checks["real problem: sunspot field recovered within 4 sigma, Lande g = 5/2"] = g_Fe == 2.5 and abs(par_spot[0] - B_true) < 4 * err_B and err_B < 0.01  # added: real-world
 checks["Hamiltonian Hermitian, [H, J_z] = 0"] = herm == 0 and comm_jz < 1e-14
 checks["zero field: two 4-fold levels"] = list(counts0) == [4, 4]
 checks["trace independent of field"] = np.ptp(traces) < 1e-12

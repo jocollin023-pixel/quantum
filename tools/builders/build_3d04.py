@@ -395,6 +395,58 @@ except ImportError:
     explore()
 ''')
 
+# >>> added: interactive laboratory
+md(r"""
+### 7.4 Interactive parameter laboratory: Stark maps of hydrogen manifolds
+
+Diagonalize $H_0+Fz$ in the basis of all bound states with $n\le n_\text{max}$ at fixed $m$ (atomic units). Parameters: $n_\text{max}$, $m$, the largest field (in units of the classical ionization field $1/16n_\text{max}^4$) and the state whose composition is shown.
+
+**Experiments:** (1) Check that the levels of the top manifold are straight lines with spacing $3nF$. (2) Raise $m$: how many lines remain, and why? (3) At which field do neighbouring manifolds cross? Compare with $F\approx1/3n^5$. This basis contains no continuum states, so it cannot describe ionization, and the quadratic shifts are incomplete.
+Move the sliders and predict the change *before* you release the mouse. Without `ipywidgets` the cell runs once with the default values.
+""")
+
+code(r'''
+def lab_stark(n_max=5, m=0, f_scaled=0.8, state=0):
+    from scipy.special import eval_genlaguerre, gammaln
+    m = min(m, n_max - 1)
+    basis = [(n, l) for n in range(m + 1, n_max + 1) for l in range(m, n)]
+    r = np.linspace(1e-6, 6 * n_max**2 + 30, 8000); dr = r[1] - r[0]
+    def u_nl(n, l):
+        rho = 2 * r / n
+        return r * np.sqrt((2 / n) ** 3 * np.exp(gammaln(n - l) - gammaln(n + l + 1)) / (2 * n)) * np.exp(-rho / 2) * rho**l * eval_genlaguerre(n - l - 1, 2 * l + 1, rho)
+    u = np.array([u_nl(*b) for b in basis]); rad = (u * r) @ u.T * dr
+    z = np.zeros_like(rad)
+    for i, (_, l1) in enumerate(basis):
+        for j, (_, l2) in enumerate(basis):
+            if l1 == l2 + 1:
+                z[i, j] = z[j, i] = rad[i, j] * np.sqrt((l1**2 - m**2) / (4 * l1**2 - 1))
+    e0 = np.array([-0.5 / n**2 for n, _ in basis])
+    fields = np.linspace(0, f_scaled / (16 * n_max**4), 60)
+    ev = np.array([np.linalg.eigvalsh(np.diag(e0) + f * z) for f in fields])
+    w, c = np.linalg.eigh(np.diag(e0) + fields[-1] * z)
+    top = np.arange(len(basis) - (n_max - m), len(basis)); pick = top[min(state, len(top) - 1)]
+    fig, ax = plt.subplots(1, 2, figsize=(11, 4.2))
+    ax[0].plot(fields * 1e6, ev, color="C0", lw=0.8); ax[0].plot(fields * 1e6, ev[:, pick], color="C3", lw=2)
+    span = max(0.5 / (n_max - 1) ** 2 - 0.5 / n_max**2, 1e-3) if n_max > 1 else 0.1
+    ax[0].set(xlabel="field ($10^{-6}$ a.u.)", ylabel="$E$ (Ha)", title=f"Stark map, $m={m}$", ylim=(-0.5 / n_max**2 - 1.6 * span, -0.5 / n_max**2 + span))
+    ax[1].bar(range(len(basis)), c[:, pick] ** 2); ax[1].set_xticks(range(len(basis)), [f"{n},{l}" for n, l in basis], rotation=90, fontsize=6)
+    ax[1].set(xlabel="$n,\\ell$", ylabel="weight", title="composition of the red state at the largest field")
+    plt.tight_layout(); plt.show()
+    dip = np.sum(c[:, pick] * (z @ c[:, pick]))
+    print(f"mean dipole <z> of the red state = {dip:.3f} a0 (largest linear-Stark value 1.5 n(n-1) = {1.5 * n_max * (n_max - 1):.1f})")
+
+try:
+    import ipywidgets as widgets
+    widgets.interact(lab_stark, n_max=widgets.IntSlider(value=5, min=2, max=8, step=1, continuous_update=False),
+                     m=widgets.IntSlider(value=0, min=0, max=3, step=1, continuous_update=False),
+                     f_scaled=widgets.FloatSlider(value=0.8, min=0.1, max=3.0, step=0.1, continuous_update=False),
+                     state=widgets.IntSlider(value=0, min=0, max=7, step=1, continuous_update=False))
+except ImportError:
+    print("ipywidgets not installed: static example.")
+    lab_stark()
+''')
+# <<< added: interactive laboratory
+
 md(r"""
 ## 8. Physical interpretation
 
@@ -409,6 +461,46 @@ ionization), at a rate $\Gamma\approx\frac4Fe^{-2/3F}$ for $1s$ (Oppenheimer, 19
 small. The box also creates artefacts: on the "downhill" side the potential at $z=-R$ is $-FR$, so for $F>1/(2R)$ (here $F>0.017$ with $R=30$) box states localized near $z=-R$ fall *below* the atomic
 level, and an eigensolver targeting $Epprox-0.5$ finds them instead. At large $F$ the atomic eigenvalue also starts to depend on the box size, which is the Level 3 challenge.
 """)
+
+# >>> added: real-world problem
+md(r"""
+### 8.1 Real-world problem: detecting and protecting a Rydberg atom
+
+**Problem.** Rydberg atoms are used in quantum computers and as field sensors. An experiment uses hydrogen-like states with $n=30$. (a) Which field must the detector apply to ionize them? (b) How well must stray electric fields be controlled if the most sensitive state may shift by at most 1 MHz?
+
+**Method.** (a) Classically the electron escapes over the saddle point of $-1/r+Fz$, which lies at the energy $-2\sqrt F$. Setting this equal to $-1/2n^2$ gives $F_c=1/16n^4$ (the Stark shift itself is neglected).
+(b) Diagonalize $z$ in the 30-dimensional $n=30$, $m=0$ manifold. The radial integrals are known: $\langle n\ell|r|n,\ell-1\rangle=-\tfrac32n\sqrt{n^2-\ell^2}$. The eigenvalues must be $\tfrac32nk$ with $k=n-1,n-3,\dots$, which tests the matrix.
+""")
+
+code(r'''
+from scipy import constants as SI
+
+F_au = SI.physical_constants["atomic unit of electric field"][0] / 100     # V/cm
+MHz_per_Vcm = SI.e * SI.physical_constants["Bohr radius"][0] * 100 / SI.h * 1e-6   # shift of a dipole e a0 in 1 V/cm
+
+def z_manifold(n):
+    """Eigenvalues of z (a0) in the hydrogen manifold n, m = 0."""
+    l = np.arange(1, n)
+    off = -1.5 * n * np.sqrt(n**2 - l**2) * l / np.sqrt(4 * l**2 - 1)
+    return np.linalg.eigvalsh(np.diag(off, 1) + np.diag(off, -1))
+
+z30 = z_manifold(30)
+err_z30 = np.abs(z30 - 1.5 * 30 * np.arange(-29, 30, 2)).max()
+print(f"n = 30: largest dipole {z30[-1]:.1f} e a0, deviation from (3/2) n k: {err_z30:.1e}")
+print("  n    ionization field (V/cm)   shift of the outer state (MHz per V/cm)   stray field for 1 MHz (mV/cm)")
+ryd = {}
+for n_ryd in (20, 30, 50, 70):
+    slope_ryd = z_manifold(n_ryd)[-1] * MHz_per_Vcm
+    ryd[n_ryd] = (F_au / (16 * n_ryd**4), slope_ryd)
+    print(f"{n_ryd:4d}   {ryd[n_ryd][0]:22.1f}   {slope_ryd:38.0f}   {1e3 / slope_ryd:29.3f}")
+''')
+
+md(r"""
+**Conclusion.** About 400 V/cm ionizes an $n=30$ atom, a field that is easy to apply between plates a centimetre apart; a ground-state atom would need about $3\times10^8$ V/cm by the same criterion. This selectivity is the basis of *selective field ionization*, the standard Rydberg detector. The price is sensitivity: the outermost $n=30$ state shifts by 1.7 GHz per V/cm, so a
+1 MHz tolerance requires stray fields below 0.6 mV/cm. The scalings $F_c\propto n^{-4}$ and $\Delta E\propto n^2$ make both trends stronger at high $n$. Experiments therefore use compensation electrodes and, with alkali atoms, low-$\ell$ states whose quantum defects remove the linear shift. The classical criterion ignores tunnelling and the Stark shift: red-shifted states of
+hydrogen in fact ionize near $1/9n^4$, and blue-shifted ones at higher fields still.
+""")
+# <<< added: real-world problem
 
 md(r"""
 ## 9. Exercises
@@ -468,6 +560,7 @@ md(r"""
 """)
 
 self_test_cell(B, r'''
+checks["real problem: Rydberg n = 30 dipoles equal (3/2) n k, ionization field near 400 V/cm"] = err_z30 < 1e-9 and abs(ryd[30][0] - 397) < 1 and abs(ryd[30][1] / 1670 - 1) < 0.01  # added: real-world
 checks["SymPy: Dalgarno-Lewis solution, alpha = 9/2"] = DL_res == 0 and alpha_exact == smp.Rational(9, 2)
 checks["SymPy: <2s|z|2p0> = -3, splitting +-3F"] = smp.simplify(z_2s2p + 3) == 0
 checks["angular factors"] = ang_dev < 1e-12

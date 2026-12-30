@@ -445,6 +445,51 @@ except ImportError:
     explore()
 ''')
 
+# >>> added: interactive laboratory
+md(r"""
+### 7.4 Interactive parameter laboratory: a finite spherical well with adjustable mass
+
+Bound states of a finite spherical well ($\hbar=m_e=1$ units), from a finite-difference radial Hamiltonian. Parameters: radius, depth, particle mass, and the state $(n_r,\ell)$ that is drawn.
+
+**Experiments:** (1) Reduce the depth until the last $s$ state disappears, and compare with $V_0R^2m=\pi^2/8$. (2) At fixed $V_0R^2m$, vary the radius. What happens to the number of bound states? (3) Compare the leakage outside the well for $\ell=0$ and $\ell=3$ at similar binding energies.
+Move the sliders and predict the change *before* you release the mouse. Without `ipywidgets` the cell runs once with the default values.
+""")
+
+code(r'''
+def lab_spherical_well(radius=2.0, depth=12.0, mass=1.0, n_r=0, ell=0):
+    from scipy.linalg import eigh_tridiagonal
+    r_max = radius + 8 / np.sqrt(2 * mass * depth) + 2 * radius
+    n = 1200; h = r_max / n; r = (np.arange(n) + 1) * h
+    v = np.where(r < radius, -depth, 0.0); v[np.abs(r - radius) < h / 2] = -depth / 2
+    t = 1 / (2 * mass * h**2)
+    fig, ax = plt.subplots(1, 2, figsize=(11, 4)); counts = []
+    for l in range(7):
+        w, u = eigh_tridiagonal(2 * t + v + l * (l + 1) / (2 * mass * r**2), -t * np.ones(n - 1), select="v", select_range=(-depth, -1e-6))
+        counts.append(len(w))
+        ax[0].hlines(w, l - 0.35, l + 0.35, color="C3" if l == ell else "C0")
+        if l == ell and n_r < len(w):
+            dens = u[:, n_r] ** 2 / h; e_sel = w[n_r]
+            ax[1].plot(r, dens); ax[1].fill_between(r, dens, where=r >= radius, alpha=0.4)
+            ax[1].set_title(f"$E={e_sel:.3f}$, probability outside {np.sum(dens[r > radius]) * h:.3f}")
+    ax[1].axvline(radius, color="k", ls=":"); ax[1].set(xlabel="$r$", ylabel="$|u(r)|^2$")
+    if n_r >= counts[ell]:
+        ax[1].text(0.5, 0.5, "this state is not bound", ha="center", transform=ax[1].transAxes)
+    ax[0].set(xlabel="$\\ell$", ylabel="$E$", ylim=(-depth, 0), title="bound levels"); plt.tight_layout(); plt.show()
+    print("bound states for l = 0...6:", counts, f"| strength 2 m V0 R^2 = {2 * mass * depth * radius**2:.2f} (first s state at {np.pi**2 / 4:.2f})")
+
+try:
+    import ipywidgets as widgets
+    widgets.interact(lab_spherical_well, radius=widgets.FloatSlider(value=2.0, min=0.5, max=5.0, step=0.1, continuous_update=False),
+                     depth=widgets.FloatSlider(value=12.0, min=0.5, max=40.0, step=0.5, continuous_update=False),
+                     mass=widgets.FloatSlider(value=1.0, min=0.1, max=3.0, step=0.1, continuous_update=False),
+                     n_r=widgets.IntSlider(value=0, min=0, max=3, step=1, continuous_update=False),
+                     ell=widgets.IntSlider(value=0, min=0, max=6, step=1, continuous_update=False))
+except ImportError:
+    print("ipywidgets not installed: static example.")
+    lab_spherical_well()
+''')
+# <<< added: interactive laboratory
+
 md(r"""
 ## 8. Physical interpretation
 
@@ -457,6 +502,66 @@ state can spread out arbitrarily far. In 3D, the measure $r^2dr$ makes such spre
 
 **Numerics.** The singular centrifugal term is harmless for the exact solution but can degrade numerical schemes. Always measure the order of convergence.
 """)
+
+# >>> added: real-world problem
+md(r"""
+### 8.1 Real-world problem: which size of CdSe quantum dot is green?
+
+**Problem.** Colloidal CdSe quantum dots are used as colour converters in displays. What dot diameter gives a first absorption peak at 530 nm (green)?
+
+**Model.** The effective-mass ("Brus") model treats electron and hole as particles in a sphere of radius $R$:
+$$E(R)=E_g+E_{1s}^{(e)}(R)+E_{1s}^{(h)}(R)-\frac{1.8\,e^2}{4\pi\epsilon_0\epsilon R},$$
+with $E_g=1.74$ eV, $m_e^*=0.13$, $m_h^*=0.45$, $\epsilon=10.6$. We first use infinite walls (§5.1) and then the finite well (§5.4) with several barrier heights. The result is tested against the empirical sizing curve of Yu et al. (*Chem. Mater.* **15**, 2854, 2003), which is a polynomial fit to electron-microscope sizes.
+""")
+
+code(r'''
+from scipy import constants as SI
+from scipy.optimize import brentq as brentq_qd
+
+Eg_qd, me_qd, mh_qd, eps_qd = 1.74, 0.13, 0.45, 10.6
+K_qd = SI.hbar**2 / (2 * SI.m_e * SI.e) * 1e18                             # hbar^2/2m_e in eV nm^2
+C_qd = SI.e / (4 * np.pi * SI.epsilon_0) * 1e9                             # e^2/(4 pi eps0) in eV nm
+
+def E1s_dot(m_eff, R, V=None):
+    """Lowest s level (eV) in a sphere of radius R (nm); V = barrier height in eV (None: infinite); mass equal on both sides."""
+    if V is None:
+        return K_qd * np.pi**2 / (m_eff * R**2)
+    z0 = R * np.sqrt(V * m_eff / K_qd)
+    if z0 <= np.pi / 2:
+        return V                                                           # no bound state: edge of the continuum
+    z = brentq_qd(lambda s: s * np.cos(s) + np.sqrt(max(z0**2 - s**2, 0)) * np.sin(s), np.pi / 2, min(np.pi, z0))
+    return K_qd * z**2 / (m_eff * R**2)
+
+def gap_dot(R, V=None):
+    return Eg_qd + E1s_dot(me_qd, R, V) + E1s_dot(mh_qd, R, V) - 1.8 * C_qd / (eps_qd * R)
+
+def yu_diameter(lam_nm):
+    return 1.6122e-9 * lam_nm**4 - 2.6575e-6 * lam_nm**3 + 1.6242e-3 * lam_nm**2 - 0.4277 * lam_nm + 41.57
+
+lam_target = 530.0
+E_target = SI.h * SI.c / (lam_target * 1e-9 * SI.e)
+D_dot = {}
+for V_qd in (None, 8.0, 4.0, 2.0, 1.0):
+    D_dot[V_qd] = 2 * brentq_qd(lambda R: gap_dot(R, V_qd) - E_target, 0.6, 10)
+    print(f"barrier {'infinite' if V_qd is None else f'{V_qd:.0f} eV':>8s}: D = {D_dot[V_qd]:.2f} nm")
+print(f"target photon energy {E_target:.3f} eV; empirical sizing curve: D = {yu_diameter(lam_target):.2f} nm")
+R_plot = np.linspace(1.0, 4.0, 120); lam_plot = np.linspace(450, 640, 100)
+plt.figure(figsize=(7, 3.8))
+for V_qd in (None, 4.0, 1.0):
+    plt.plot(2 * R_plot, [1e9 * SI.h * SI.c / SI.e / gap_dot(R, V_qd) for R in R_plot],
+             label="infinite walls" if V_qd is None else f"{V_qd:.0f} eV barrier")
+plt.plot(yu_diameter(lam_plot), lam_plot, "k--", label="Yu et al. (empirical)")
+plt.axhline(lam_target, color="green", lw=0.8)
+plt.xlabel("diameter (nm)"); plt.ylabel("first absorption peak (nm)"); plt.ylim(400, 700); plt.legend(fontsize=8)
+plt.tight_layout(); plt.show()
+''')
+
+md(r"""
+**Conclusion.** The effective-mass model gives the right trend, and it explains why one material can cover the visible spectrum. It is not accurate enough to design a dot, however: hard walls predict 4.6 nm where the sizing curve gives 2.7 nm. A finite barrier lets the wave functions leak out, which lowers the confinement energy
+and moves the prediction in the right direction (3.4 nm for a 1 eV barrier). The remaining error comes mainly from the parabolic-band assumption, which overestimates the kinetic energy of such small dots. In practice one uses the empirical curve, or an atomistic calculation, and keeps the effective-mass model for scaling arguments. Emission is also slightly
+red-shifted from the absorption peak used here.
+""")
+# <<< added: real-world problem
 
 md(r"""
 ## 9. Exercises
@@ -514,6 +619,7 @@ md(r"""
 """)
 
 self_test_cell(B, r'''
+checks["real problem: CdSe dot size (hard walls > finite barrier > empirical 2.7 nm)"] = D_dot[None] > D_dot[4.0] > D_dot[1.0] > yu_diameter(530) and abs(D_dot[None] - 4.6) < 0.05 and abs(gap_dot(D_dot[1.0] / 2, 1.0) - E_target) < 1e-8  # added: real-world
 checks["SymPy: r j_l(kr) solves the radial equation (l = 0..3)"] = all(r_ == 0 for r_ in sym_res)
 checks["SymPy: Bessel recurrence identity"] = all(i == 0 for i in ident)
 checks["j_0 zeros = n pi"] = np.allclose(ZEROS[0], np.pi * np.arange(1, 7), atol=1e-13)

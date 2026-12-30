@@ -436,6 +436,50 @@ except ImportError:
     explore()
 ''')
 
+# >>> added: interactive laboratory
+md(r"""
+### 7.4 Interactive parameter laboratory: orbitals of hydrogen-like ions
+
+A section through the $x$–$z$ plane of the density $|\psi_{n\ell m}|^2$, together with the radial distribution. Parameters: $n$, $\ell$, $m$ and the nuclear charge $Z$. Values with $\ell\ge n$ or $|m|>\ell$ are reduced to the largest allowed one.
+
+**Experiments:** (1) Count radial and angular nodes for fixed $n$. What is conserved when you change $\ell$? (2) Compare $\ell=n-1$ with $\ell=0$. Which state looks like a Bohr orbit? (3) Double $Z$. How do the size and the mean potential energy scale?
+Move the sliders and predict the change *before* you release the mouse. Without `ipywidgets` the cell runs once with the default values.
+""")
+
+code(r'''
+def lab_orbital(n=3, ell=1, m=0, charge=1):
+    from scipy.special import eval_genlaguerre, gammaln, lpmv
+    l = min(ell, n - 1); mm = min(m, l)
+    def radial(r):
+        rho = 2 * charge * r / n
+        norm = np.sqrt((2 * charge / n) ** 3 * np.exp(gammaln(n - l) - gammaln(n + l + 1)) / (2 * n))
+        return norm * np.exp(-rho / 2) * rho**l * eval_genlaguerre(n - l - 1, 2 * l + 1, rho)
+    size = 2.2 * n**2 / charge + 3 / charge
+    q = np.linspace(-size, size, 300); x, z = np.meshgrid(q, q); r = np.hypot(x, z) + 1e-12
+    ang = (2 * l + 1) / (4 * np.pi) * np.exp(gammaln(l - mm + 1) - gammaln(l + mm + 1)) * lpmv(mm, l, z / r) ** 2
+    dens = radial(r) ** 2 * ang
+    fig, ax = plt.subplots(1, 2, figsize=(11, 4.4))
+    im = ax[0].pcolormesh(q, q, np.sqrt(dens), shading="auto", cmap="magma"); fig.colorbar(im, ax=ax[0], label="$|\\psi|$")
+    ax[0].set(xlabel="$x/a_0$", ylabel="$z/a_0$", aspect="equal", title=f"$n={n},\\ \\ell={l},\\ m={mm},\\ Z={charge}$")
+    rr = np.linspace(1e-6, 2 * size, 6000); p = rr**2 * radial(rr) ** 2; dr = rr[1] - rr[0]
+    ax[1].plot(rr, p); r_mean = np.sum(rr * p) * dr
+    ax[1].axvline(r_mean, color="k", ls=":", label=f"$\\langle r\\rangle={r_mean:.2f}\\,a_0$")
+    ax[1].set(xlabel="$r/a_0$", ylabel="$r^2R^2$", title=f"{n - l - 1} radial nodes"); ax[1].legend()
+    plt.tight_layout(); plt.show()
+    print(f"E = {-charge**2 / (2 * n**2):.4f} Ha; norm {np.sum(p) * dr:.6f}; <r> formula {(3 * n**2 - l * (l + 1)) / (2 * charge):.3f}")
+
+try:
+    import ipywidgets as widgets
+    widgets.interact(lab_orbital, n=widgets.IntSlider(value=3, min=1, max=7, step=1, continuous_update=False),
+                     ell=widgets.IntSlider(value=1, min=0, max=6, step=1, continuous_update=False),
+                     m=widgets.IntSlider(value=0, min=0, max=6, step=1, continuous_update=False),
+                     charge=widgets.IntSlider(value=1, min=1, max=5, step=1, continuous_update=False))
+except ImportError:
+    print("ipywidgets not installed: static example.")
+    lab_orbital()
+''')
+# <<< added: interactive laboratory
+
 md(r"""
 ## 8. Physical interpretation
 
@@ -448,6 +492,46 @@ alkali atoms (quantum defects), finite nuclear size, relativistic corrections an
 **Basis sets in chemistry.** Practical Gaussian basis sets (STO-nG, cc-pVXZ) are contracted combinations optimized exactly as in §5.3, and their slow convergence for the cusp is a central
 issue in quantum chemistry. Explicitly correlated (F12) methods address the related electron–electron cusp.
 """)
+
+# >>> added: real-world problem
+md(r"""
+### 8.1 Real-world problem: discovering deuterium in the Balmer spectrum
+
+**Problem.** Natural hydrogen contains about 0.015 % deuterium. In 1932 Urey, Brickwedde and Murphy identified this isotope from weak satellites of the Balmer lines. How far from H$_\alpha$ ($3\to2$) is the deuterium line, and what resolving power does a spectrometer need to separate the two?
+
+**Theory.** The nucleus is not infinitely heavy, so the reduced mass replaces $m_e$ and $E_n=-hcR_\infty\,\dfrac{1}{1+m_e/M}\,\dfrac1{n^2}$. The wavelength is $\lambda^{-1}=\dfrac{R_\infty}{1+m_e/M}\left(\dfrac14-\dfrac19\right)$. We then *simulate* a spectrum of an enriched sample (20 % D) with thermal Doppler broadening at 500 K and three instrumental resolving powers $\mathcal R=\lambda/\delta\lambda$.
+""")
+
+code(r'''
+from scipy import constants as SI
+
+M_nuc = {"H": SI.m_p, "D": SI.physical_constants["deuteron mass"][0]}
+lam_Ha = {iso: 1 / (SI.Rydberg / (1 + SI.m_e / M) * (1 / 4 - 1 / 9)) for iso, M in M_nuc.items()}
+shift_HD = lam_Ha["H"] - lam_Ha["D"]
+R_needed = lam_Ha["H"] / shift_HD
+fwhm_D = {iso: lam_Ha[iso] * np.sqrt(8 * np.log(2) * SI.k * 500 / (M * SI.c**2)) for iso, M in M_nuc.items()}
+for iso in lam_Ha:
+    print(f"{iso}: vacuum wavelength {lam_Ha[iso] * 1e9:.4f} nm, Doppler width at 500 K {fwhm_D[iso] * 1e12:.1f} pm")
+print(f"isotope shift {shift_HD * 1e9:.4f} nm, required resolving power about {R_needed:.0f}")
+
+wl = np.linspace(-0.35, 0.25, 3000) * 1e-9 + lam_Ha["H"]
+plt.figure(figsize=(8, 3.6)); dip = {}
+for Rp in (2000, 5000, 50000):
+    prof = np.zeros_like(wl)
+    for iso, frac in (("H", 0.8), ("D", 0.2)):
+        s_tot = np.hypot(fwhm_D[iso], lam_Ha[iso] / Rp) / np.sqrt(8 * np.log(2))
+        prof += frac * np.exp(-(wl - lam_Ha[iso]) ** 2 / (2 * s_tot**2)) / s_tot
+    prof /= prof.max(); plt.plot(wl * 1e9, prof, label=f"$\\mathcal{{R}}={Rp}$")
+    dip[Rp] = int(np.sum((prof[1:-1] > prof[:-2]) & (prof[1:-1] > prof[2:])))
+    print(f"resolving power {Rp:6d}: {dip[Rp]} visible maxima")
+plt.xlabel("vacuum wavelength (nm)"); plt.ylabel("intensity (normalized)"); plt.legend(); plt.tight_layout(); plt.show()
+''')
+
+md(r"""
+**Conclusion.** The deuterium line lies 0.179 nm to the blue of H$_\alpha$, so a resolving power of about 3 700 is needed, which a good grating reaches easily. The real difficulty was abundance: at 0.015 % the weak line must stand out from the wing of a line several thousand times stronger, so Urey's group enriched the sample by distilling liquid hydrogen. The absolute
+wavelengths here omit fine structure (relative size $\sim\alpha^2\approx5\times10^{-5}$) and are vacuum values, but these corrections almost cancel in the isotope *shift*. The same reduced-mass argument identifies deuterium in planetary atmospheres and interstellar gas.
+""")
+# <<< added: real-world problem
 
 md(r"""
 ## 9. Exercises
@@ -509,6 +593,7 @@ md(r"""
 """)
 
 self_test_cell(B, r'''
+checks["real problem: H-alpha isotope shift 0.179 nm; lines merge at R = 2000 and split at R = 5000"] = abs(shift_HD * 1e9 - 0.1786) < 5e-4 and dip == {2000: 1, 5000: 2, 50000: 2}  # added: real-world
 checks["SymPy: exact R_nl solve the equation, normalized, <r> formula"] = all(sym_checks)
 checks["SymPy: single-Gaussian optimum"] = smp.simplify(E_opt + 4 / (3 * smp.pi)) == 0
 checks["Numerov log grid: E_1s to 1e-8 Ha"] = err_1s < 1e-8

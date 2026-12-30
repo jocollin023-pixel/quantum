@@ -447,6 +447,54 @@ except ImportError:
     explore(1.0, 1.0)
 ''')
 
+# >>> added: interactive laboratory
+md(r"""
+### 7.5 Interactive parameter laboratory: box shape, filling and the Fermi level
+
+Fill the levels of a box ($\hbar=m=1$, $L_x=1$) with spin-½ fermions, two per spatial state. Parameters: the two side ratios, the number of fermions and the energy window.
+
+**Experiments:** (1) Start with the cube and change $L_y$ by 5 %. Which degeneracies split, and which survive? (2) Find fillings with a large gap above the last occupied level ("closed shells"). Are they the same for a cube and a flat box? (3) Make $L_z\ll1$. When does the staircase follow the two-dimensional law instead of the three-dimensional one?
+Move the sliders and predict the change *before* you release the mouse. Without `ipywidgets` the cell runs once with the default values.
+""")
+
+code(r'''
+def lab_box_filling(ly=1.0, lz=1.0, n_fermions=20, e_window=150):
+    n_max = int(np.sqrt(2 * e_window) * max(1, ly, lz) / np.pi) + 2
+    n = np.arange(1, n_max + 1)
+    lev = 0.5 * np.pi**2 * (n[:, None, None]**2 + n[None, :, None]**2 / ly**2 + n[None, None, :]**2 / lz**2)
+    lev = np.sort(lev.ravel()); inside = lev[lev <= e_window]
+    n_occ = (n_fermions + 1) // 2
+    fig, ax = plt.subplots(1, 2, figsize=(11, 4))
+    distinct, deg = np.unique(np.round(inside, 6), return_counts=True)
+    for e, g in zip(distinct, deg):
+        full = n_occ <= len(inside) and e <= inside[n_occ - 1] + 1e-5
+        ax[0].hlines(e, 0, g, color="C3" if full else "C0", lw=1.5)
+    ax[0].set(xlabel="degeneracy (spatial)", ylabel="$E$", title="levels (red: occupied)", xlim=(0, None), ylim=(0, e_window))
+    e = np.linspace(0.01, e_window, 400); k = np.sqrt(2 * e)
+    vol, area = ly * lz, 2 * (ly + lz + ly * lz)
+    ax[1].step(np.r_[0, inside], np.arange(len(inside) + 1), where="post", label="exact count")
+    ax[1].plot(e, vol * k**3 / (6 * np.pi**2), "k:", label="volume term")
+    ax[1].plot(e, np.maximum(vol * k**3 / (6 * np.pi**2) - area * k**2 / (16 * np.pi), 0), "k--", label="volume + surface")
+    ax[1].axhline(n_occ, color="C3", lw=0.8)
+    ax[1].set(xlabel="$E$", ylabel="states below $E$", title="staircase"); ax[1].legend(fontsize=8)
+    plt.tight_layout(); plt.show()
+    if n_occ < len(inside):
+        print(f"Fermi level {inside[n_occ - 1]:.2f}, gap to the next level {inside[n_occ] - inside[n_occ - 1]:.2f}")
+    else:
+        print("The last fermions lie above the energy window: enlarge it.")
+
+try:
+    import ipywidgets as widgets
+    widgets.interact(lab_box_filling, ly=widgets.FloatSlider(value=1.0, min=0.2, max=2.0, step=0.05, continuous_update=False),
+                     lz=widgets.FloatSlider(value=1.0, min=0.1, max=2.0, step=0.05, continuous_update=False),
+                     n_fermions=widgets.IntSlider(value=20, min=1, max=120, step=1, continuous_update=False),
+                     e_window=widgets.IntSlider(value=150, min=20, max=400, step=10, continuous_update=False))
+except ImportError:
+    print("ipywidgets not installed: static example.")
+    lab_box_filling()
+''')
+# <<< added: interactive laboratory
+
 md(r"""
 ## 8. Physical interpretation
 
@@ -460,6 +508,45 @@ radiation law. Surface corrections matter for small systems such as nanoparticle
 **Computation.** Kronecker sums turn the structure of the physics (separability) into the structure of the linear algebra. The separable case is the perfect benchmark
 for general 3D solvers.
 """)
+
+# >>> added: real-world problem
+md(r"""
+### 8.1 Real-world problem: the Fermi energy of sodium, from a cluster to a crystal
+
+**Problem.** Sodium has one conduction electron per atom, in a bcc lattice with $a=4.225$ Å (low temperature). What is the Fermi energy of the metal? How large must a sodium grain be before the bulk value is a good approximation?
+
+**Model.** The electrons are independent particles in a cube with hard walls. We *count* states exactly for $10^2$ to $10^6$ electrons at fixed density $n=2/a^3$, and compare with the bulk formula $E_F=\hbar^2(3\pi^2n)^{2/3}/2m_e$. The leading correction comes from the surface: counting both spins,
+$$N\simeq\frac{Vk_F^3}{3\pi^2}-\frac{Sk_F^2}{8\pi},$$
+because standing waves with $n_i=0$ do not exist.
+""")
+
+code(r'''
+from scipy import constants as SI
+from scipy.optimize import brentq as brentq_na
+
+a_Na = 4.225e-10
+n_Na = 2 / a_Na**3
+EF_bulk = SI.hbar**2 * (3 * np.pi**2 * n_Na) ** (2 / 3) / (2 * SI.m_e * SI.e)
+sq = np.arange(1, 116) ** 2
+n2_sorted = np.sort((sq[:, None, None] + sq[None, :, None] + sq[None, None, :]).ravel())
+Ne_list = np.array([100, 1000, 10**4, 10**5, 10**6])
+print(f"bulk: E_F = {EF_bulk:.3f} eV, T_F = {EF_bulk * SI.e / SI.k:.0f} K, v_F = {np.sqrt(2 * EF_bulk * SI.e / SI.m_e):.3g} m/s")
+print("electrons   side (nm)   counted (eV)   volume+surface (eV)   excess over bulk")
+EF_box, EF_surf = [], []
+for Ne in Ne_list:
+    side = (Ne / n_Na) ** (1 / 3)
+    EF_box.append(n2_sorted[Ne // 2 - 1] * (SI.hbar * np.pi / side) ** 2 / (2 * SI.m_e * SI.e))
+    kF = brentq_na(lambda k: side**3 * k**3 / (3 * np.pi**2) - 6 * side**2 * k**2 / (8 * np.pi) - Ne, 3 / side, 1e11)
+    EF_surf.append((SI.hbar * kF) ** 2 / (2 * SI.m_e * SI.e))
+    print(f"{Ne:9d}   {side * 1e9:9.2f}   {EF_box[-1]:12.3f}   {EF_surf[-1]:19.3f}   {EF_box[-1] / EF_bulk - 1:15.1%}")
+EF_box, EF_surf = np.array(EF_box), np.array(EF_surf)
+''')
+
+md(r"""
+**Conclusion.** The bulk free-electron value is 3.24 eV, corresponding to a Fermi temperature near 38 000 K, so the electron gas in sodium is strongly degenerate at room temperature. The finite-size excess falls only as $1/L$: it is still about 1.5 % for a million atoms (a 34 nm grain). The surface term explains
+almost all of it. Two limits of the model matter. Real electrons spill out beyond the surface, which reduces the excess. Photoemission finds an occupied band of only about 2.5–2.7 eV in sodium (Jensen and Plummer, *Phys. Rev. Lett.* **55**, 1912, 1985). That difference comes from electron–electron interactions, which this model leaves out, and not from the box.
+""")
+# <<< added: real-world problem
 
 md(r"""
 ## 9. Exercises
@@ -518,6 +605,7 @@ md(r"""
 """)
 
 self_test_cell(B, r'''
+checks["real problem: sodium E_F (bulk 3.24 eV, finite-size excess explained by the surface term)"] = abs(EF_bulk - 3.24) < 0.01 and np.all(np.abs(EF_box[1:] / EF_surf[1:] - 1) < 0.02) and EF_box[-1] / EF_bulk - 1 < 0.02  # added: real-world
 checks["SymPy: separable solution satisfies the equation"] = resid == 0
 checks["accidental degeneracy (1,1,5)/(3,3,3) identified"] = trip[27] == 4
 checks["Hamiltonian symmetric"] = sym_dev == 0
